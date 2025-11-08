@@ -5,14 +5,15 @@ using UnityEngine;
 public abstract class Enemy : MonoBehaviour,IGetdamage
 {
 
-    public int health;
-    public int damage;
-    public float flashtime;
+    [SerializeField] private int health;
+    [SerializeField] private int damage;
+    [SerializeField] private float flashtime;
 
-    public GameObject bloodeffect;
+    [SerializeField] private GameObject bloodeffect;
+    [SerializeField] private GameObject dropCoin;
 
-    public Color originalColor;
-    public SpriteRenderer sr;
+    [SerializeField] private Color originalColor;
+    [SerializeField] private SpriteRenderer sr;
     public void Start()
     {
         sr = GetComponent<SpriteRenderer>();
@@ -24,7 +25,9 @@ public abstract class Enemy : MonoBehaviour,IGetdamage
     {
         if (health <= 0)
         {
+            Instantiate(dropCoin, transform.position, Quaternion.identity);
             Destroy(gameObject);
+            
         }
     }
 
@@ -57,7 +60,7 @@ public abstract class Enemy : MonoBehaviour,IGetdamage
         //{
         //    collision.GetComponent<playermove>().TakeDamage(damage); // 如果发生正确碰撞，就调用造成伤害
         //}
-        IGetdamage damageable = collision.GetComponent<IGetdamage>(); // 通过检测伤害接口来实现
+        IGetdamage damageable = collision.gameObject.GetComponentInChildren<IGetdamage>(); // 通过检测伤害接口来实现
         if (damageable != null&&GameController.gameIsAlive)
         {
             Debug.Log("Hit a damageable object!");

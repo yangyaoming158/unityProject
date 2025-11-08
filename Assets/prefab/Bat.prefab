@@ -204,7 +204,7 @@ SpriteRenderer:
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
   m_SortingLayerID: 1681867593
-  m_SortingLayer: 4
+  m_SortingLayer: 5
   m_SortingOrder: 0
   m_Sprite: {fileID: 8647823593821616703, guid: 7e6bd883a3b3f1d4f90c3fdc9a042b67, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -301,6 +301,7 @@ MonoBehaviour:
   damage: 1
   flashtime: 0.5
   bloodeffect: {fileID: 3928022438478713709, guid: d3d42253736309a418b9a11f3ac47a2f, type: 3}
+  dropCoin: {fileID: 6245089481994759717, guid: d00e090614eb61f4f9f38debef789921, type: 3}
   originalColor: {r: 0, g: 0, b: 0, a: 0}
   sr: {fileID: 0}
   startwaittime: 0.2
