@@ -1,0 +1,39 @@
+using UnityEngine;
+
+public class Chest : MonoBehaviour, IDamagable
+{
+    private Animator anim => GetComponentInChildren<Animator>();
+    private Rigidbody2D rb => GetComponent<Rigidbody2D>();
+    private Entity_VFX vfx=>GetComponent<Entity_VFX>();
+
+    [Header("open details")]
+    [SerializeField] private Vector2 knockback;
+    public void TakeDamage(float damage, Transform damageDealer)
+    {
+        vfx.PlayeDamageVFX();
+        anim.SetBool("Open", true);
+        // --- 修复逻辑开始 ---
+
+        // 1. 计算击退方向：箱子应该向“攻击者反方向”飞
+        // 如果攻击者在箱子左边，箱子往右飞；在右边，往左飞
+        float direction = 1;
+        if (damageDealer != null)
+        {
+            // 如果攻击者在箱子右侧 (x更大)，方向设为 -1 (向左)
+            if (damageDealer.position.x > transform.position.x)
+                direction = -1;
+            else
+                direction = 1;
+        }
+
+        // 2. 应用速度
+        // x 轴根据方向翻转，y 轴保持向上的力
+        rb.linearVelocity = new Vector2(knockback.x * direction, knockback.y);
+
+        // 3. 随机旋转
+        // 如果你改用了 Scale 翻转法，这里的旋转就会很正常
+        rb.angularVelocity = Random.Range(-200f, 200f);
+
+        // --- 修复逻辑结束 ---
+    }
+}
