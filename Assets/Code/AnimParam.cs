@@ -1,0 +1,48 @@
+
+namespace Game.Core
+{
+    /// <summary>
+    /// Central registry of Animator parameter names. Use these constants instead of raw
+    /// string literals: a typo then becomes a compile error rather than a silent no-op
+    /// (Animator.SetBool/SetTrigger on a missing parameter does nothing).
+    ///
+    /// Values MUST match the parameter names defined in the Animator Controllers
+    /// (Assets/animations/Player.controller and the enemy controller). Many of these are
+    /// also passed as EntityState.stateName, where the string doubles as the bool parameter
+    /// toggled on Enter()/Exit().
+    /// </summary>
+    public static class AnimParam
+    {
+        // --- Player state bool parameters (also used as EntityState.stateName) ---
+        public const string Grounded = "Grounded";
+        public const string Jump = "Jump";
+        public const string WallSlide = "WallSlide";
+        public const string Dash = "Dash";
+        public const string BasicAttack = "BasicAttack";
+        public const string JumpAttack = "JumpAttack";
+        public const string CounterAttack = "CounterAttack";
+        public const string Dead = "Dead";
+
+        // --- Enemy state bool parameters ---
+        public const string Idle = "Idle";
+        public const string Move = "Move";
+        public const string Attack = "Attack";
+        public const string Battle = "Battle";
+        public const string Stunned = "Stunned";
+
+        // --- Triggers / sub-parameters driven directly from code ---
+        public const string BasicAttackIndex = "BasicAttackIndex";
+        public const string JumpAttackTrigger = "JumpAttackTrigger";
+        public const string CounterAttackPerform = "CounterAttackPerform";
+
+        // --- Blend-tree / float parameters ---
+        public const string VelocityY = "VelocityY";
+        public const string IdleSpeed = "IdleSpeed";
+        public const string XVelocity = "XVelocity";
+        public const string BattleSpeedAnimMultip = "BattleSpeedAnimMultip";
+        public const string MoveSpeedAnimMultip = "MoveSpeedAnimMultip";
+
+        // --- World objects ---
+        public const string Open = "Open";
+    }
+}

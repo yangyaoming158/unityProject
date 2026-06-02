@@ -1,24 +1,29 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
 
-public class Player_Combat : Entity_Combat
+namespace Game.Player
 {
-    [Header("Counter Attack Details")]
-    [SerializeField] private float counterDuration;
-
-    public bool CounterAttackPerformed()
+    public class Player_Combat : Entity_Combat
     {
-        bool hasCounteredSomebody = false;
-        foreach (var target in GetDetectedCollider())
+        [Header("Counter Attack Details")]
+        [SerializeField] private float counterDuration;
+
+        public bool CounterAttackPerformed()
         {
-            ICounterable counterable = target.GetComponent<ICounterable>();
-            if(counterable==null) continue;
-            if (counterable.CanBeCounter)
+            bool hasCounteredSomebody = false;
+            foreach (var target in GetDetectedCollider())
             {
-                counterable.HandleCounter();
-                hasCounteredSomebody = true;
+                ICounterable counterable = target.GetComponent<ICounterable>();
+                if(counterable==null) continue;
+                if (counterable.CanBeCounter)
+                {
+                    counterable.HandleCounter();
+                    hasCounteredSomebody = true;
+                }
             }
+            return hasCounteredSomebody;
         }
-        return hasCounteredSomebody;
+        public float GetCounterDuration() => counterDuration;
     }
-    public float GetCounterDuration() => counterDuration;
 }

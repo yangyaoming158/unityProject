@@ -1,28 +1,34 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
+using Game.Player;
 
-public class Enemy_MoveState : Enemy_GroundedState
+namespace Game.Enemy
 {
-    public Enemy_MoveState(Enemy enemy, StateMachine stateMachine, string stateName) : base(enemy, stateMachine, stateName)
+    public class Enemy_MoveState : Enemy_GroundedState
     {
-    }
-
-    public override void Enter()
-    {
-        base.Enter();
-        if (enemy.Core.IsLedgeDetected || enemy.Core.IsTouchingWall)
-            enemy.Core.Flip();
-    }
-
-    public override void LogicUpdate()
-    {
-        base.LogicUpdate();
-        enemy.Core.SetVelocityX(enemy.moveSpeed*enemy.Core.FacingDirection);
-        if (enemy.Core.IsLedgeDetected||enemy.Core.IsTouchingWall)
+        public Enemy_MoveState(Enemy enemy, StateMachine stateMachine, string stateName) : base(enemy, stateMachine, stateName)
         {
-            enemy.Core.SetVelocityX(0);
-            stateMachine.ChangeState(enemy.idleState);
-            
         }
-    }
 
+        public override void Enter()
+        {
+            base.Enter();
+            if (enemy.Core.IsLedgeDetected || enemy.Core.IsTouchingWall)
+                enemy.Core.Flip();
+        }
+
+        public override void LogicUpdate()
+        {
+            base.LogicUpdate();
+            enemy.Core.SetVelocityX(enemy.moveSpeed*enemy.Core.FacingDirection);
+            if (enemy.Core.IsLedgeDetected||enemy.Core.IsTouchingWall)
+            {
+                enemy.Core.SetVelocityX(0);
+                stateMachine.ChangeState(enemy.idleState);
+
+            }
+        }
+
+    }
 }

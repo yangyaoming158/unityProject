@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "mcp-unity": {
+      "command": "node",
+      "args": ["D:\\unity\\mcp-unity\\Server~\\build\\index.js"],
+      "env": { "UNITY_REQUEST_TIMEOUT": "60" }
+    }
+  }
+}

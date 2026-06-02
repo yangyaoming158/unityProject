@@ -1,78 +1,81 @@
 using System.Collections;
 using UnityEngine;
 
-public class Entity : MonoBehaviour
+namespace Game.Core
 {
-    #region State Machine
-    protected StateMachine stateMachine;
-
-    #endregion
-
-    #region Core Components
-    // --- ĞÂÔö£º³ÖÓĞºËĞÄ×é¼şµÄÒıÓÃ ---
-    public Rigidbody2D rb { get; private set; }
-    public Animator animator { get; private set; }
-    #endregion
-
-    private Coroutine _knockbackCo;
-    private bool _isKnock;
-    public bool isKnock=>_isKnock;
-    protected virtual void Awake()
+    public class Entity : MonoBehaviour
     {
-        // --- ĞÂÔö£º»ñÈ¡ºËĞÄ×é¼ş ---
-        rb = GetComponent<Rigidbody2D>();
-        animator = GetComponentInChildren<Animator>();
+        #region State Machine
+        protected StateMachine stateMachine;
 
-        // ³õÊ¼»¯×´Ì¬»ú
-        stateMachine = new StateMachine();
+        #endregion
 
-        
-    }
+        #region Core Components
+        // --- æ–°å¢ï¼šæŒæœ‰æ ¸å¿ƒç»„ä»¶çš„å¼•ç”¨ ---
+        public Rigidbody2D Rb { get; private set; }
+        public Animator animator { get; private set; }
+        #endregion
 
-    public void CallAnimationTrigger()
-    {
-        stateMachine.currentState.CallAnimationTrigger();
-    }
-    protected virtual void Start()
-    {
-        
-    }
-
-    protected virtual void Update()
-    {
-
-
-        // ·ÀÖ¹×´Ì¬»ú»¹Ã»³õÊ¼»¯»òµ±Ç°×´Ì¬Îª¿ÕÊ±±¨´í
-        if (stateMachine.currentState != null)
+        private Coroutine _knockbackCo;
+        private bool _isKnock;
+        public bool isKnock=>_isKnock;
+        protected virtual void Awake()
         {
-            stateMachine.currentState.HandleInput();
-            stateMachine.currentState.LogicUpdate();
+            // --- æ–°å¢ï¼šè·å–æ ¸å¿ƒç»„ä»¶ ---
+            Rb = GetComponent<Rigidbody2D>();
+            animator = GetComponentInChildren<Animator>();
+
+            // åˆå§‹åŒ–çŠ¶æ€æœº
+            stateMachine = new StateMachine();
+
+
         }
-    }
 
-    public virtual void EnterDeath()
-    {
+        public void CallAnimationTrigger()
+        {
+            stateMachine.currentState.CallAnimationTrigger();
+        }
+        protected virtual void Start()
+        {
 
-    }
-    protected virtual void FixedUpdate()
-    {
-        if (stateMachine.currentState != null)
-            // 3. ×îºóÈÃµ±Ç°×´Ì¬ÔÚ FixedUpdate ÖĞÓ¦ÓÃÎïÀíĞ§¹û
-            stateMachine.currentState.PhysicsUpdate();
-    }
+        }
 
-    public void ReciveKnockback(Vector2 knockback, float duration)
-    {
-        if (_knockbackCo != null)
-            StopCoroutine(_knockbackCo);
-        _knockbackCo=StartCoroutine(KnockbackCo(knockback, duration));
-    }
-    private IEnumerator KnockbackCo(Vector2 knockback,float duration)
-    {
-        _isKnock = true;
-        rb.linearVelocity = knockback;
-        yield return new WaitForSeconds(duration);
-        rb.linearVelocity = Vector2.zero;
-        _isKnock = false;
+        protected virtual void Update()
+        {
+
+
+            // é˜²æ­¢çŠ¶æ€æœºè¿˜æ²¡åˆå§‹åŒ–æˆ–å½“å‰çŠ¶æ€ä¸ºç©ºæ—¶æŠ¥é”™
+            if (stateMachine.currentState != null)
+            {
+                stateMachine.currentState.HandleInput();
+                stateMachine.currentState.LogicUpdate();
+            }
+        }
+
+        public virtual void EnterDeath()
+        {
+
+        }
+        protected virtual void FixedUpdate()
+        {
+            if (stateMachine.currentState != null)
+                // 3. æœ€åè®©å½“å‰çŠ¶æ€åœ¨ FixedUpdate ä¸­åº”ç”¨ç‰©ç†æ•ˆæœ
+                stateMachine.currentState.PhysicsUpdate();
+        }
+
+        public void ReciveKnockback(Vector2 knockback, float duration)
+        {
+            if (_knockbackCo != null)
+                StopCoroutine(_knockbackCo);
+            _knockbackCo=StartCoroutine(KnockbackCo(knockback, duration));
+        }
+        private IEnumerator KnockbackCo(Vector2 knockback,float duration)
+        {
+            _isKnock = true;
+            Rb.linearVelocity = knockback;
+            yield return new WaitForSeconds(duration);
+            Rb.linearVelocity = Vector2.zero;
+            _isKnock = false;
+        }
     }
 }

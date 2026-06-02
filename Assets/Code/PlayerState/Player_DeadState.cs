@@ -1,22 +1,27 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
 
-public class Player_DeadState : PlayerState
+namespace Game.Player
 {
-    public Player_DeadState(Player player, StateMachine stateMachine, string stateName) : base(player, stateMachine, stateName)
+    public class Player_DeadState : PlayerState
     {
-    }
+        public Player_DeadState(Player player, StateMachine stateMachine, string stateName) : base(player, stateMachine, stateName)
+        {
+        }
 
-    public override void Enter()
-    {
-        base.Enter();
-        player.CoreController._rb.simulated = false;
-    }
-    // ¹Ø¼üĞŞ¸Ä£ºÖØĞ´ HandleInput
-    public override void HandleInput()
-    {
-        // 1. ¾ø¶Ô²»Òªµ÷ÓÃ base.HandleInput();
-        //    ÒòÎª base.HandleInput() ÀïĞ´ÁË "°´ Shift ±ä DashState"¡£
+        public override void Enter()
+        {
+            base.Enter();
+            player.CoreController.Rb.simulated = false;
+        }
+        // å…³é”®ä¿®æ”¹ï¼šé‡å†™ HandleInput
+        public override void HandleInput()
+        {
+            // 1. ç»å¯¹ä¸è¦è°ƒç”¨ base.HandleInput();
+            //    å› ä¸º base.HandleInput() é‡Œå†™äº† "æŒ‰ Shift å˜ DashState"ã€‚
 
-        // 2. ÕâÀïÁô¿Õ£¬»òÕßÖ»Ğ´Ò»Ğ©ÔÊĞíÔÚËÀÍöÊ±×öµÄ²Ù×÷£¨±ÈÈç°´ ESC µ÷³ö²Ëµ¥£©
+            // 2. è¿™é‡Œç•™ç©ºï¼Œæˆ–è€…åªå†™ä¸€äº›å…è®¸åœ¨æ­»äº¡æ—¶åšçš„æ“ä½œï¼ˆæ¯”å¦‚æŒ‰ ESC è°ƒå‡ºèœå•ï¼‰
+        }
     }
 }

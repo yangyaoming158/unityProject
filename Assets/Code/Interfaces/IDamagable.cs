@@ -1,6 +1,9 @@
 using UnityEngine;
 
-public interface IDamagable
+namespace Game.Core
 {
-    public void TakeDamage(float damage,Transform damageDealer);
+    public interface IDamagable
+    {
+        public void TakeDamage(float damage,Transform damageDealer);
+    }
 }

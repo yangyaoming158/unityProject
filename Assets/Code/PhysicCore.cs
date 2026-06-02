@@ -1,217 +1,193 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
+using Game.Player;
 
-[RequireComponent(typeof(Rigidbody2D), typeof(CapsuleCollider2D))]
-public class PhysicCore : MonoBehaviour
+namespace Game.Enemy
 {
-    #region Configuration
-    [Header("Collision Settings")]
-    [SerializeField] private LayerMask _groundLayer;
-    [SerializeField] private float _groundCheckDist = 0.05f;
-    [SerializeField] private float _wallCheckDist = 0.2f;
-    [SerializeField] private bool _enableLedgeCheck = true; // ÊÇ·ñ¿ªÆôĞüÑÂ¼ì²â
-    [SerializeField] private float _ledgeCheckDist = 1f;  // ĞüÑÂ¼ì²âÉäÏßµÄ´¹Ö±³¤¶È
-    [SerializeField] private Vector2 _ledgeCheckOffset = new Vector2(0.5f, 0); // ĞüÑÂ¼ì²âµãÏà¶ÔÓÚÖĞĞÄµÄÆ«ÒÆ
-
-    [Header("PlayerDetection")]
-    [SerializeField] private LayerMask _playerLayer;
-    [SerializeField] private Transform _playerCheck;
-    [SerializeField] private float _playerCheckDistance = 10;
-    private float _attackDistance = 2;
-
-    
-    #endregion
-
-    #region Components
-    public Rigidbody2D RB { get; private set; }
-    public CapsuleCollider2D Col { get; private set; }
-    public Animator Anim { get; private set; }
-    private Entity _entity;
-    #endregion
-
-    #region State Properties
-    public int FacingDirection { get; private set; } = 1;
-    public bool IsGrounded { get; private set; }
-    public bool IsTouchingWall { get; private set; }
-    public bool IsLedgeDetected { get; private set; } // Èç¹ûÎª true£¬ËµÃ÷Ç°·½ÊÇĞüÑÂ
-    public Vector2 CurrentVelocity => RB.linearVelocity;
-    #endregion
-
-    // ÄÚ²¿¹¤×÷±äÁ¿
-    private Vector2 _workspace;
-    private Vector2 _velocitySet;
-
-    private void Awake()
+    [RequireComponent(typeof(Rigidbody2D), typeof(CapsuleCollider2D))]
+    public class PhysicCore : MonoBehaviour
     {
-        RB = GetComponent<Rigidbody2D>();
-        Col = GetComponent<CapsuleCollider2D>();
-        Anim = GetComponentInChildren<Animator>();
-        _entity = GetComponent<Entity>();
-        // È·±£²åÖµÆ½»¬£¬Èç¹ûÄãÊÇ×öÏñËØÓÎÏ·£¬ÓĞÊ±ºòÉèÎª None Ò²¿ÉÒÔ
-        RB.interpolation = RigidbodyInterpolation2D.Interpolate;
-    }
+        #region Configuration
+        [Header("Collision Settings")]
+        [SerializeField] private LayerMask _groundLayer;
+        [SerializeField] private float _groundCheckDist = 0.05f;
+        [SerializeField] private float _wallCheckDist = 0.2f;
+        [SerializeField] private bool _enableLedgeCheck = true; // æ˜¯å¦å¼€å¯æ‚¬å´–æ£€æµ‹
+        [SerializeField] private float _ledgeCheckDist = 1f;  // æ‚¬å´–æ£€æµ‹å°„çº¿çš„å‚ç›´é•¿åº¦
+        [SerializeField] private Vector2 _ledgeCheckOffset = new Vector2(0.5f, 0); // æ‚¬å´–æ£€æµ‹ç‚¹ç›¸å¯¹äºä¸­å¿ƒçš„åç§»
 
-    private void FixedUpdate()
-    {
-        CheckCollisions();
-    }
+        [Header("PlayerDetection")]
+        [SerializeField] private LayerMask _playerLayer;
+        [SerializeField] private Transform _playerCheck;
+        [SerializeField] private float _playerCheckDistance = 10;
+        private float _attackDistance = 2;
 
-    #region Movement API (¹© AI ×´Ì¬»úµ÷ÓÃ)
+        #endregion
 
-    /// <summary>
-    /// ÉèÖÃË®Æ½ËÙ¶È (XÖá)£¬±£Áôµ±Ç° Y ÖáËÙ¶È
-    /// </summary>
-    public void SetVelocityX(float velocity)
-    {
-        if (_entity.isKnock) return;
-        _workspace.Set(velocity, RB.linearVelocity.y);
-        RB.linearVelocity = _workspace;
+        #region Components
+        public Rigidbody2D Rb { get; private set; }
+        public CapsuleCollider2D Col { get; private set; }
+        public Animator Anim { get; private set; }
+        private Entity _entity;
+        private CollisionChecker2D _collisions;
+        #endregion
 
-        // AI ÒÆ¶¯Ê±£¬×Ô¶¯¸ù¾İËÙ¶È·½Ïò·­×ª (¿ÉÑ¡£¬Ò²¿ÉÒÔÊÖ¶¯µ÷ÓÃ Flip)
-        if (velocity != 0)
+        #region State Properties
+        public int FacingDirection { get; private set; } = 1;
+        public bool IsGrounded { get; private set; }
+        public bool IsTouchingWall { get; private set; }
+        public bool IsLedgeDetected { get; private set; } // å¦‚æœä¸º trueï¼Œè¯´æ˜å‰æ–¹æ˜¯æ‚¬å´–
+        public Vector2 CurrentVelocity => Rb.linearVelocity;
+        #endregion
+
+        // å†…éƒ¨å·¥ä½œå˜é‡
+        private Vector2 _workspace;
+        private Vector2 _velocitySet;
+
+        private void Awake()
         {
-            CheckFlip(velocity);
-        }
-    }
-
-    /// <summary>
-    /// ÉèÖÃÍêÕûµÄËÙ¶È
-    /// </summary>
-    public void SetVelocity(float x, float y)
-    {
-        if(_entity.isKnock) return;
-        _workspace.Set(x, y);
-        RB.linearVelocity = _workspace;
-    }
-
-    /// <summary>
-    /// Í£Ö¹Ë®Æ½ÒÆ¶¯£¬±£ÁôÖØÁ¦
-    /// </summary>
-    public void StopX()
-    {
-        SetVelocityX(0);
-    }
-
-    /// <summary>
-    /// Ó¦ÓÃ×Ô¶¨ÒåÖØÁ¦ (Èç¹ûÄãµÄµĞÈËÊ¹ÓÃ Dynamic Rigidbody ÇÒ gravityScale ²»Îª0£¬¿ÉÒÔ²»µ÷Õâ¸ö)
-    /// µ«Í¨³£ÎªÁË¾«È·¿ØÖÆ£¬½¨ÒéÔÚ State µÄ PhysicsUpdate ÖĞµ÷ÓÃËü
-    /// </summary>
-    public void ApplyGravity(float gravityForce, float maxFallSpeed)
-    {
-        if (_entity.isKnock) return;
-        if (!IsGrounded)
-        {
-            float newY = Mathf.MoveTowards(RB.linearVelocity.y, -maxFallSpeed, gravityForce * Time.fixedDeltaTime);
-            SetVelocity(RB.linearVelocity.x, newY);
-        }
-    }
-
-    /// <summary>
-    /// ¼ì²éÊÇ·ñĞèÒª¸ù¾İÒâÍ¼·½Ïò·­×ª
-    /// </summary>
-    public void CheckFlip(float xVelocity)
-    {
-        int direction = xVelocity > 0 ? 1 : -1;
-        if (direction != FacingDirection)
-        {
-            Flip();
-        }
-    }
-
-    /// <summary>
-    /// Ç¿ÖÆ·­×ª³¯Ïò
-    /// </summary>
-    public void Flip()
-    {
-        FacingDirection *= -1;
-        transform.Rotate(0, 180, 0);
-        // »òÕßÊ¹ÓÃ Scale ·­×ª:
-        // transform.localScale = new Vector3(FacingDirection, 1, 1);
-    }
-
-    #endregion
-
-    #region Collision Logic
-    private void CheckCollisions()
-    {
-        Physics2D.queriesStartInColliders = false;
-
-        Vector2 center = Col.bounds.center;
-        float groundDist = Col.bounds.extents.y + _groundCheckDist;
-        float wallDist = Col.bounds.extents.x + _wallCheckDist;
-
-        // 1. µØÃæ¼ì²â (±£³Ö²»±ä)
-        IsGrounded = Physics2D.Raycast(center, Vector2.down, groundDist, _groundLayer);
-
-        // --- 2. Ç½±Ú¼ì²â (ĞŞ¸ÄÎªË«ÉäÏß) ---
-
-        // ¼ÆËã´¹Ö±Æ«ÒÆÁ¿£º0.7f ´ú±íÉäÏßÎ»ÖÃÔÚ½ºÄÒÌå¸ß¶ÈµÄ 70% ´¦ (¼ç²¿ºÍÏ¥¸Ç)
-        // ÕâÑù¿ÉÒÔ±Ü¿ª½ºÄÒÌå¶¥¶ËºÍµ×¶ËµÄÔ²»¡ÇøÓò£¬¼ì²â¸ü×¼È·
-        float wallOffsetY = Col.bounds.extents.y * 0.7f;
-
-        Vector2 wallOriginTop = center + new Vector2(0, wallOffsetY); // Í·²¿/¼ç²¿
-        Vector2 wallOriginBot = center - new Vector2(0, wallOffsetY); // ½Å²¿/Ï¥¸Ç
-
-        // ·¢ÉäÁ½ÌõÉäÏß
-        bool hitWallTop = Physics2D.Raycast(wallOriginTop, Vector2.right * FacingDirection, wallDist, _groundLayer);
-        bool hitWallBot = Physics2D.Raycast(wallOriginBot, Vector2.right * FacingDirection, wallDist, _groundLayer);
-
-        // Ö»ÒªÈÎÒâÒ»ÌõÉäÏß¼ì²âµ½Ç½±Ú£¬¾ÍÅĞ¶¨Îª×²Ç½ (OR Âß¼­)
-        IsTouchingWall = hitWallTop || hitWallBot;
-
-        // Debug ¿ÉÊÓ»¯Ç½±ÚÉäÏß (½¨ÒéÈ¡Ïû×¢ÊÍÒÔ±ãµ÷ÊÔ)
-        Debug.DrawRay(wallOriginTop, Vector2.right * FacingDirection * wallDist, hitWallTop ? Color.green : Color.red);
-        Debug.DrawRay(wallOriginBot, Vector2.right * FacingDirection * wallDist, hitWallBot ? Color.green : Color.red);
-
-        // -------------------------------------
-
-        // 3. ĞüÑÂ/±ßÔµ¼ì²â (±£³Ö²»±ä)
-        if (_enableLedgeCheck)
-        {
-            // ¼ÆËã¼ì²âµã£ºÔÚ½ÇÉ«Ç°·½ X ¾àÀë£¬ÏÂ·½
-            Vector2 ledgeOrigin = center + new Vector2(_ledgeCheckOffset.x * FacingDirection, 0);
-
-            // ÏòÏÂ·¢ÉäÉäÏß¡£Èç¹ûÃ»ÓĞÅöµ½µØÃæ£¬ËµÃ÷Ç°·½ÊÇĞüÑÂ
-            RaycastHit2D hit = Physics2D.Raycast(ledgeOrigin, Vector2.down, _ledgeCheckDist, _groundLayer);
-
-            // Èç¹ûÃ»Åöµ½¶«Î÷(!hit)£¬»òÕßÅöµ½¶«Î÷µ«¾àÀëÌ«Ô¶£¬¾ÍÊÇĞüÑÂ
-            IsLedgeDetected = hit.collider == null;
-
-            // Debug Draw
-            Debug.DrawRay(ledgeOrigin, Vector2.down * _ledgeCheckDist, IsLedgeDetected ? Color.red : Color.green);
-        }
-
-        // µØÃæ¼ì²â¿ÉÊÓ»¯
-        // Debug.DrawRay(center, Vector2.down * groundDist, IsGrounded ? Color.green : Color.red);
-    }
-
-    public RaycastHit2D PlayerDetection()
-    {
-        RaycastHit2D hit = Physics2D.Raycast(_playerCheck.position, Vector2.right * FacingDirection, _playerCheckDistance, _playerLayer|_groundLayer);
-        if (hit.collider == null || hit.collider.gameObject.layer != LayerMask.NameToLayer("Player"))
-            return default;
-        return hit;
-    }
-
-    
-
-    #endregion
-
-    // ¿ÉÊÓ»¯¸¨Öú£¬·½±ãÔÚ±à¼­Æ÷Àïµ÷ÕûĞüÑÂ¼ì²âµÄÎ»ÖÃ
-    private void OnDrawGizmosSelected()
-    {
-        if (Col == null)
-        {
+            Rb = GetComponent<Rigidbody2D>();
             Col = GetComponent<CapsuleCollider2D>();
+            Anim = GetComponentInChildren<Animator>();
+            _entity = GetComponent<Entity>();
+            _collisions = new CollisionChecker2D(Col, _groundLayer, new CollisionSettings
+            {
+                groundRayCount = 1,
+                groundWidthRatio = 0.9f,
+                groundDistance = _groundCheckDist,
+                wallDistance = _wallCheckDist,
+                wallOffsetRatio = 0.7f,
+                wallRequireBoth = false,
+                enableHead = false,
+                enableLedge = _enableLedgeCheck,
+                ledgeOffset = _ledgeCheckOffset,
+                ledgeDistance = _ledgeCheckDist,
+            });
+            // ç¡®ä¿æ’å€¼å¹³æ»‘ï¼Œå¦‚æœä½ æ˜¯åšåƒç´ æ¸¸æˆï¼Œæœ‰æ—¶å€™è®¾ä¸º None ä¹Ÿå¯ä»¥
+            Rb.interpolation = RigidbodyInterpolation2D.Interpolate;
         }
-        if (Col == null) return;
 
-        Gizmos.color = Color.yellow;
-        Vector2 center = Col.bounds.center;
-        Vector2 ledgeOrigin = center + new Vector2(_ledgeCheckOffset.x * FacingDirection, 0);
-        //Gizmos.DrawLine(ledgeOrigin, ledgeOrigin + Vector2.down * _ledgeCheckDist);
-        Gizmos.DrawLine(_playerCheck.position, new Vector3(_playerCheck.position.x + FacingDirection * _playerCheckDistance, _playerCheck.position.y));
-        Gizmos.color = Color.red;
-        Gizmos.DrawLine(_playerCheck.position, new Vector3(_playerCheck.position.x + FacingDirection * _attackDistance, _playerCheck.position.y));
-        
+        private void FixedUpdate()
+        {
+            CheckCollisions();
+        }
+
+        #region Movement API (ä¾› AI çŠ¶æ€æœºè°ƒç”¨)
+
+        /// <summary>
+        /// è®¾ç½®æ°´å¹³é€Ÿåº¦ (Xè½´)ï¼Œä¿ç•™å½“å‰ Y è½´é€Ÿåº¦
+        /// </summary>
+        public void SetVelocityX(float velocity)
+        {
+            if (_entity.isKnock) return;
+            _workspace.Set(velocity, Rb.linearVelocity.y);
+            Rb.linearVelocity = _workspace;
+
+            // AI ç§»åŠ¨æ—¶ï¼Œè‡ªåŠ¨æ ¹æ®é€Ÿåº¦æ–¹å‘ç¿»è½¬ (å¯é€‰ï¼Œä¹Ÿå¯ä»¥æ‰‹åŠ¨è°ƒç”¨ Flip)
+            if (velocity != 0)
+            {
+                CheckFlip(velocity);
+            }
+        }
+
+        /// <summary>
+        /// è®¾ç½®å®Œæ•´çš„é€Ÿåº¦
+        /// </summary>
+        public void SetVelocity(float x, float y)
+        {
+            if(_entity.isKnock) return;
+            _workspace.Set(x, y);
+            Rb.linearVelocity = _workspace;
+        }
+
+        /// <summary>
+        /// åœæ­¢æ°´å¹³ç§»åŠ¨ï¼Œä¿ç•™é‡åŠ›
+        /// </summary>
+        public void StopX()
+        {
+            SetVelocityX(0);
+        }
+
+        /// <summary>
+        /// åº”ç”¨è‡ªå®šä¹‰é‡åŠ› (å¦‚æœä½ çš„æ•Œäººä½¿ç”¨ Dynamic Rigidbody ä¸” gravityScale ä¸ä¸º0ï¼Œå¯ä»¥ä¸è°ƒè¿™ä¸ª)
+        /// ä½†é€šå¸¸ä¸ºäº†ç²¾ç¡®æ§åˆ¶ï¼Œå»ºè®®åœ¨ State çš„ PhysicsUpdate ä¸­è°ƒç”¨å®ƒ
+        /// </summary>
+        public void ApplyGravity(float gravityForce, float maxFallSpeed)
+        {
+            if (_entity.isKnock) return;
+            if (!IsGrounded)
+            {
+                float newY = Mathf.MoveTowards(Rb.linearVelocity.y, -maxFallSpeed, gravityForce * Time.fixedDeltaTime);
+                SetVelocity(Rb.linearVelocity.x, newY);
+            }
+        }
+
+        /// <summary>
+        /// æ£€æŸ¥æ˜¯å¦éœ€è¦æ ¹æ®æ„å›¾æ–¹å‘ç¿»è½¬
+        /// </summary>
+        public void CheckFlip(float xVelocity)
+        {
+            int direction = xVelocity > 0 ? 1 : -1;
+            if (direction != FacingDirection)
+            {
+                Flip();
+            }
+        }
+
+        /// <summary>
+        /// å¼ºåˆ¶ç¿»è½¬æœå‘
+        /// </summary>
+        public void Flip()
+        {
+            FacingDirection *= -1;
+            Vector3 s = transform.localScale;
+            s.x = Mathf.Abs(s.x) * FacingDirection;
+            transform.localScale = s;
+        }
+
+        #endregion
+
+        #region Collision Logic
+        private void CheckCollisions()
+        {
+            _collisions.Settings.groundDistance = _groundCheckDist;
+            _collisions.Settings.wallDistance = _wallCheckDist;
+            _collisions.Settings.enableLedge = _enableLedgeCheck;
+            _collisions.Settings.ledgeDistance = _ledgeCheckDist;
+            _collisions.Settings.ledgeOffset = _ledgeCheckOffset;
+
+            CollisionState c = _collisions.Probe(FacingDirection);
+            IsGrounded = c.grounded;
+            IsTouchingWall = c.touchingWall;
+            IsLedgeDetected = c.ledgeDetected;
+        }
+
+        public RaycastHit2D PlayerDetection()
+        {
+            RaycastHit2D hit = Physics2D.Raycast(_playerCheck.position, Vector2.right * FacingDirection, _playerCheckDistance, _playerLayer|_groundLayer);
+            if (hit.collider == null || hit.collider.gameObject.layer != LayerMask.NameToLayer("Player"))
+                return default;
+            return hit;
+        }
+
+        #endregion
+
+        // å¯è§†åŒ–è¾…åŠ©ï¼Œæ–¹ä¾¿åœ¨ç¼–è¾‘å™¨é‡Œè°ƒæ•´æ‚¬å´–æ£€æµ‹çš„ä½ç½®
+        private void OnDrawGizmosSelected()
+        {
+            if (Col == null)
+            {
+                Col = GetComponent<CapsuleCollider2D>();
+            }
+            if (Col == null) return;
+            if (_playerCheck == null) return;
+
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawLine(_playerCheck.position, new Vector3(_playerCheck.position.x + FacingDirection * _playerCheckDistance, _playerCheck.position.y));
+            Gizmos.color = Color.red;
+            Gizmos.DrawLine(_playerCheck.position, new Vector3(_playerCheck.position.x + FacingDirection * _attackDistance, _playerCheck.position.y));
+
+        }
     }
 }

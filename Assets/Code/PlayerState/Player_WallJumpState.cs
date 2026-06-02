@@ -1,38 +1,43 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
 
-public class Player_WallJumpState : PlayerState
+namespace Game.Player
 {
-    public Player_WallJumpState(Player player, StateMachine stateMachine, string stateName) : base(player, stateMachine, stateName)
+    public class Player_WallJumpState : PlayerState
     {
-    }
-
-    public override void Enter()
-    {
-        base.Enter();
-        core.PerformWallJump();
-    }
-
-    public override void LogicUpdate()
-    {
-        base.LogicUpdate();
-        
-        if (!core.IsWallSliding)
+        public Player_WallJumpState(Player player, StateMachine stateMachine, string stateName) : base(player, stateMachine, stateName)
         {
-            stateMachine.ChangeState(player.jumpState);
         }
 
-        if (core.IsWallSliding&&core._rb.linearVelocity.y < 0)
+        public override void Enter()
         {
-            stateMachine.ChangeState(player.wallSlideState);
+            base.Enter();
+            Core.PerformWallJump();
         }
-    }
-    public override void PhysicsUpdate()
-    {
-        base.PhysicsUpdate();
 
-        core.HandleGravity();
-        core.HandleDirection();
-        core.ApplyMovement();
-    }
+        public override void LogicUpdate()
+        {
+            base.LogicUpdate();
 
+            if (!Core.IsWallSliding)
+            {
+                stateMachine.ChangeState(player.jumpState);
+            }
+
+            if (Core.IsWallSliding&&Core.Rb.linearVelocity.y < 0)
+            {
+                stateMachine.ChangeState(player.wallSlideState);
+            }
+        }
+        public override void PhysicsUpdate()
+        {
+            base.PhysicsUpdate();
+
+            Core.HandleGravity();
+            Core.HandleDirection();
+            Core.ApplyMovement();
+        }
+
+    }
 }

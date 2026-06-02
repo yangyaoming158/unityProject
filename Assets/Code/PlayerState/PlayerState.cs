@@ -1,53 +1,32 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
 
-public abstract class PlayerState:EntityState
+namespace Game.Player
 {
-    protected Player player;
-
-
-    // --- ĞÂÔö£º³ÖÓĞ¶Ô PlayerController µÄ±ã½İÒıÓÃ ---
-    protected PlayerController core;
-    
-
-    public PlayerState(Player player, StateMachine stateMachine, string stateName):base(stateMachine,stateName)
+    public abstract class PlayerState:EntityState
     {
-        this.player = player;
+        protected Player player;
 
-        this.core = player.CoreController; // ÔÚ¹¹ÔìÊ±Ö±½Ó»ñÈ¡ÒıÓÃ
-        this.animator = player.animator;
-    }
+        // --- æ–°å¢ï¼šæŒæœ‰å¯¹ PlayerController çš„ä¾¿æ·å¼•ç”¨ ---
+        protected PlayerController Core => player.CoreController;
 
-    public override void Enter()
-    {
-        base.Enter();
-        
-    }
-
-    // ÎÒÃÇ½« Update ·Ö³É´¦ÀíÊäÈëºÍ´¦ÀíÂß¼­Á½²¿·Ö£¬¸üÇåÎú
-    public override void HandleInput() {
-        base.HandleInput();
-
-        if (Input.GetKeyDown(KeyCode.LeftShift)&&core.CanDash)
+        public PlayerState(Player player, StateMachine stateMachine, string stateName):base(stateMachine,stateName)
         {
-            stateMachine.ChangeState(player.dashState);
+            this.player = player;
+
+            this.animator = player.animator;
         }
-    }
 
-    
+        // æˆ‘ä»¬å°† Update åˆ†æˆå¤„ç†è¾“å…¥å’Œå¤„ç†é€»è¾‘ä¸¤éƒ¨åˆ†ï¼Œæ›´æ¸…æ™°
+        public override void HandleInput() {
+            base.HandleInput();
 
-    public override void LogicUpdate() {
-        base .LogicUpdate();
-    }
-
-    // --- ĞÂÔö£ºÓÃÓÚ´¦ÀíÎïÀíÂß¼­µÄ·½·¨ ---
-    public override void PhysicsUpdate() { 
-        base.PhysicsUpdate();
-    }
-
-    public override void Exit()
-    {
-        base.Exit();
-        
+            if (Core.DashPressed && Core.CanDash)
+            {
+                stateMachine.ChangeState(player.dashState);
+            }
+        }
 
     }
 }

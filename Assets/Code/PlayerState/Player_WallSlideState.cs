@@ -1,41 +1,42 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
 
-public class Player_WallSlideState : PlayerState
+namespace Game.Player
 {
-    public Player_WallSlideState(Player player, StateMachine stateMachine, string stateName) : base(player, stateMachine, stateName)
+    public class Player_WallSlideState : PlayerState
     {
-    }
-
-    
-
-    public override void LogicUpdate()
-    {
-        base.LogicUpdate();
-
-        if (core._frameInput.JumpDown)
+        public Player_WallSlideState(Player player, StateMachine stateMachine, string stateName) : base(player, stateMachine, stateName)
         {
-            stateMachine.ChangeState(player.wallJumpState);
-            return;
-        }
-        if (core.IsGrounded)
-        {
-            stateMachine.ChangeState(player.idleState);
-            
-        }
-        if(!core.IsWallSliding)
-        {
-            stateMachine.ChangeState(player.jumpState);
         }
 
-        
+        public override void LogicUpdate()
+        {
+            base.LogicUpdate();
 
-    }
+            if (Core.JumpPressed)
+            {
+                stateMachine.ChangeState(player.wallJumpState);
+                return;
+            }
+            if (Core.IsGrounded)
+            {
+                stateMachine.ChangeState(player.idleState);
 
-    public override void PhysicsUpdate()
-    {
-        base.PhysicsUpdate();
-        core.HandleSlideSpeed();
-        core.HandleDirection();
-        core.ApplyMovement();
+            }
+            if(!Core.IsWallSliding)
+            {
+                stateMachine.ChangeState(player.jumpState);
+            }
+
+        }
+
+        public override void PhysicsUpdate()
+        {
+            base.PhysicsUpdate();
+            Core.HandleSlideSpeed();
+            Core.HandleDirection();
+            Core.ApplyMovement();
+        }
     }
 }

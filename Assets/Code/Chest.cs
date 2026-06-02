@@ -1,39 +1,50 @@
 using UnityEngine;
+using Game.Core;
 
-public class Chest : MonoBehaviour, IDamagable
+namespace Game
 {
-    private Animator anim => GetComponentInChildren<Animator>();
-    private Rigidbody2D rb => GetComponent<Rigidbody2D>();
-    private Entity_VFX vfx=>GetComponent<Entity_VFX>();
-
-    [Header("open details")]
-    [SerializeField] private Vector2 knockback;
-    public void TakeDamage(float damage, Transform damageDealer)
+    public class Chest : MonoBehaviour, IDamagable
     {
-        vfx.PlayeDamageVFX();
-        anim.SetBool("Open", true);
-        // --- ĞŞ¸´Âß¼­¿ªÊ¼ ---
+        private Animator anim;
+        private Rigidbody2D rb;
+        private Entity_VFX vfx;
 
-        // 1. ¼ÆËã»÷ÍË·½Ïò£ºÏä×ÓÓ¦¸ÃÏò¡°¹¥»÷Õß·´·½Ïò¡±·É
-        // Èç¹û¹¥»÷ÕßÔÚÏä×Ó×ó±ß£¬Ïä×ÓÍùÓÒ·É£»ÔÚÓÒ±ß£¬Íù×ó·É
-        float direction = 1;
-        if (damageDealer != null)
+        private void Awake()
         {
-            // Èç¹û¹¥»÷ÕßÔÚÏä×ÓÓÒ²à (x¸ü´ó)£¬·½ÏòÉèÎª -1 (Ïò×ó)
-            if (damageDealer.position.x > transform.position.x)
-                direction = -1;
-            else
-                direction = 1;
+            anim = GetComponentInChildren<Animator>();
+            rb = GetComponent<Rigidbody2D>();
+            vfx = GetComponent<Entity_VFX>();
         }
 
-        // 2. Ó¦ÓÃËÙ¶È
-        // x Öá¸ù¾İ·½Ïò·­×ª£¬y Öá±£³ÖÏòÉÏµÄÁ¦
-        rb.linearVelocity = new Vector2(knockback.x * direction, knockback.y);
+        [Header("open details")]
+        [SerializeField] private Vector2 knockback;
+        public void TakeDamage(float damage, Transform damageDealer)
+        {
+            if (vfx != null) vfx.PlayeDamageVFX();
+            if (anim != null) anim.SetBool(AnimParam.Open, true);
+            // --- ä¿®å¤é€»è¾‘å¼€å§‹ ---
 
-        // 3. Ëæ»úĞı×ª
-        // Èç¹ûÄã¸ÄÓÃÁË Scale ·­×ª·¨£¬ÕâÀïµÄĞı×ª¾Í»áºÜÕı³£
-        rb.angularVelocity = Random.Range(-200f, 200f);
+            // 1. è®¡ç®—å‡»é€€æ–¹å‘ï¼šç®±å­åº”è¯¥å‘â€œæ”»å‡»è€…åæ–¹å‘â€é£
+            // å¦‚æœæ”»å‡»è€…åœ¨ç®±å­å·¦è¾¹ï¼Œç®±å­å¾€å³é£ï¼›åœ¨å³è¾¹ï¼Œå¾€å·¦é£
+            float direction = 1;
+            if (damageDealer != null)
+            {
+                // å¦‚æœæ”»å‡»è€…åœ¨ç®±å­å³ä¾§ (xæ›´å¤§)ï¼Œæ–¹å‘è®¾ä¸º -1 (å‘å·¦)
+                if (damageDealer.position.x > transform.position.x)
+                    direction = -1;
+                else
+                    direction = 1;
+            }
 
-        // --- ĞŞ¸´Âß¼­½áÊø ---
+            // 2. åº”ç”¨é€Ÿåº¦
+            // x è½´æ ¹æ®æ–¹å‘ç¿»è½¬ï¼Œy è½´ä¿æŒå‘ä¸Šçš„åŠ›
+            if (rb != null) rb.linearVelocity = new Vector2(knockback.x * direction, knockback.y);
+
+            // 3. éšæœºæ—‹è½¬
+            // å¦‚æœä½ æ”¹ç”¨äº† Scale ç¿»è½¬æ³•ï¼Œè¿™é‡Œçš„æ—‹è½¬å°±ä¼šå¾ˆæ­£å¸¸
+            if (rb != null) rb.angularVelocity = Random.Range(-200f, 200f);
+
+            // --- ä¿®å¤é€»è¾‘ç»“æŸ ---
+        }
     }
 }

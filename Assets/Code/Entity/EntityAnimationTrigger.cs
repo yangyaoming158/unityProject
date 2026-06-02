@@ -1,24 +1,26 @@
 using UnityEngine;
 
-public class EntityAnimationTrigger : MonoBehaviour
+namespace Game.Core
 {
-    private Entity entity;
-    private Entity_Combat combat;
-
-    protected virtual void Awake()
+    public class EntityAnimationTrigger : MonoBehaviour
     {
-        entity = GetComponentInParent<Entity>();
-        combat = GetComponentInParent<Entity_Combat>();
-    }
+        private Entity entity;
+        private Entity_Combat combat;
 
-    private void CurrentStateTrigger()
-    {
-        entity.CallAnimationTrigger();
-    }
+        protected virtual void Awake()
+        {
+            entity = GetComponentInParent<Entity>();
+            combat = GetComponentInParent<Entity_Combat>();
+        }
 
-    private void AttackTrigger()
-    {
-        Debug.Log("attack!");
-        combat.PerformAttack();
+        private void CurrentStateTrigger()
+        {
+            entity.CallAnimationTrigger();
+        }
+
+        private void AttackTrigger()
+        {
+            combat.PerformAttack();
+        }
     }
 }

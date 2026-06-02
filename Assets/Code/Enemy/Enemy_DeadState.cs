@@ -1,16 +1,15 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
+using Game.Player;
 
-public class Enemy_DeadState : EnemyState
+namespace Game.Enemy
 {
-    public Enemy_DeadState(Enemy enemy, StateMachine stateMachine, string stateName) : base(enemy, stateMachine, stateName)
+    public class Enemy_DeadState : EnemyState
     {
-    }
+        public Enemy_DeadState(Enemy enemy, StateMachine stateMachine, string stateName) : base(enemy, stateMachine, stateName)
+        {
+        }
 
-    public override void Enter()
-    {
-        base.Enter();
-       
     }
-
-   
 }

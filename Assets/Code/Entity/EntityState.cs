@@ -1,51 +1,54 @@
 using UnityEngine;
 
-public class EntityState
+namespace Game.Core
 {
-    protected StateMachine stateMachine;
-    protected string stateName;
-    protected bool triggerCalled;
-    protected Animator animator;
-    protected float stateTimer = 1;
-
-    public EntityState(StateMachine stateMachine,string stateName)
+    public class EntityState
     {
-        this.stateMachine = stateMachine;
-        this.stateName = stateName;
-    }
-    public virtual void Enter()
-    {
-        animator.SetBool(stateName, true);
-        triggerCalled = false;
-    }
+        protected StateMachine stateMachine;
+        protected string stateName;
+        protected bool triggerCalled;
+        protected Animator animator;
+        protected float stateTimer = 1;
 
-    // ÎÒÃÇ½« Update ·Ö³É´¦ÀíÊäÈëºÍ´¦ÀíÂß¼­Á½²¿·Ö£¬¸üÇåÎú
-    public virtual void HandleInput()
-    {
-        
-    }
+        public EntityState(StateMachine stateMachine,string stateName)
+        {
+            this.stateMachine = stateMachine;
+            this.stateName = stateName;
+        }
+        public virtual void Enter()
+        {
+            animator.SetBool(stateName, true);
+            triggerCalled = false;
+        }
 
-    public void CallAnimationTrigger()
-    {
-        triggerCalled = true;
-    }
+        // æˆ‘ä»¬å°† Update åˆ†æˆå¤„ç†è¾“å…¥å’Œå¤„ç†é€»è¾‘ä¸¤éƒ¨åˆ†ï¼Œæ›´æ¸…æ™°
+        public virtual void HandleInput()
+        {
 
-    public virtual void LogicUpdate()
-    {
-        stateTimer -= Time.deltaTime;
-        UpdateAnimParameters();
-    }
+        }
 
-    // --- ĞÂÔö£ºÓÃÓÚ´¦ÀíÎïÀíÂß¼­µÄ·½·¨ ---
-    public virtual void PhysicsUpdate() { }
+        public void CallAnimationTrigger()
+        {
+            triggerCalled = true;
+        }
 
-    public virtual void Exit()
-    {
-        animator.SetBool(stateName, false);
+        public virtual void LogicUpdate()
+        {
+            stateTimer -= Time.deltaTime;
+            UpdateAnimParameters();
+        }
 
-    }
-    public virtual void UpdateAnimParameters()
-    {
+        // --- æ–°å¢ï¼šç”¨äºå¤„ç†ç‰©ç†é€»è¾‘çš„æ–¹æ³• ---
+        public virtual void PhysicsUpdate() { }
 
+        public virtual void Exit()
+        {
+            animator.SetBool(stateName, false);
+
+        }
+        public virtual void UpdateAnimParameters()
+        {
+
+        }
     }
 }

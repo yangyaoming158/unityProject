@@ -1,101 +1,102 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
 
-public class Player : Entity
+namespace Game.Player
 {
-    #region State Machine
-    
-    public Player_IdleState idleState { get; private set; }
-    public Player_MoveState moveState { get; private set; }
-    public Player_JumpState jumpState { get; private set; }
-    public Player_WallSlideState wallSlideState { get; private set; }
-    public Player_WallJumpState wallJumpState { get; private set; }
-    public Player_DashState dashState { get; private set; }
-    public Player_BasicAttackState basicAttackState { get; private set; }
-    public Player_JumpAttackState jumpAttackState { get; private set; }
-    public Player_CounterAttackState counterAttackState { get; private set; }
-    public Player_DeadState deadState { get; private set; }
-    #endregion
-
-    #region Core Components
-    // --- ĞÂÔö£º³ÖÓĞºËĞÄ×é¼şµÄÒıÓÃ ---
-    public PlayerController CoreController { get; private set; }
-    public AnimatorController AnimController { get; private set; }
-
-    #endregion
-
-    #region Events
-    public static event Action OnPlayerDeath;
-    #endregion
-
-    [Header("Attack Details")]
-    public Vector2[] attackVelocity;
-    public Vector2 jumpAttackVelocity;
-    public float attackVelocityDuration = .1f;
-    public float comboResetTime = 1;
-    private Coroutine queueAttackCo;
-
-    protected override void Awake()
+    public class Player : Entity
     {
-        base.Awake();
-        // --- ĞÂÔö£º»ñÈ¡ºËĞÄ×é¼ş ---
-        CoreController = GetComponent<PlayerController>();
-        AnimController = GetComponentInChildren<AnimatorController>();
-        
+        #region State Machine
 
-  
+        public Player_IdleState idleState { get; private set; }
+        public Player_MoveState moveState { get; private set; }
+        public Player_JumpState jumpState { get; private set; }
+        public Player_WallSlideState wallSlideState { get; private set; }
+        public Player_WallJumpState wallJumpState { get; private set; }
+        public Player_DashState dashState { get; private set; }
+        public Player_BasicAttackState basicAttackState { get; private set; }
+        public Player_JumpAttackState jumpAttackState { get; private set; }
+        public Player_CounterAttackState counterAttackState { get; private set; }
+        public Player_DeadState deadState { get; private set; }
+        #endregion
 
-        // ³õÊ¼»¯ËùÓĞ×´Ì¬
-        idleState = new Player_IdleState(this, stateMachine, "Grounded");
-        moveState = new Player_MoveState(this, stateMachine, "Grounded");
-        jumpState = new Player_JumpState(this, stateMachine, "Jump");
-        wallSlideState = new Player_WallSlideState(this, stateMachine, "WallSlide");
-        wallJumpState = new Player_WallJumpState(this, stateMachine, "Jump");
-        dashState = new Player_DashState(this, stateMachine, "Dash");
-        basicAttackState = new Player_BasicAttackState(this, stateMachine, "BasicAttack");
-        jumpAttackState = new Player_JumpAttackState(this, stateMachine, "JumpAttack");
-        deadState = new Player_DeadState(this, stateMachine, "Dead");
-        counterAttackState = new Player_CounterAttackState(this, stateMachine, "CounterAttack");
-    }
+        #region Core Components
+        // --- æ–°å¢ï¼šæŒæœ‰æ ¸å¿ƒç»„ä»¶çš„å¼•ç”¨ ---
+        public PlayerController CoreController { get; private set; }
+        public AnimatorController AnimController { get; private set; }
 
-   
-    protected override void Start()
-    {
-        base.Start();
-        stateMachine.Initialize(idleState);
-    }
+        #endregion
 
-    protected override void Update()
-    {
-        base.Update();
-        
-        // 1. ÏÈÈÃ PlayerController ÊÕ¼¯Ô­Ê¼ÊäÈë
-        CoreController.GatherInput();
-    }
+        #region Events
+        public static event Action OnPlayerDeath;
+        #endregion
 
-    protected override void FixedUpdate()
-    {
+        [Header("Attack Details")]
+        public Vector2[] attackVelocity;
+        public Vector2 jumpAttackVelocity;
+        public float attackVelocityDuration = .1f;
+        public float comboResetTime = 1;
+        public float comboInputWindow = .1f;
+        private Coroutine queueAttackCo;
 
-        base.FixedUpdate();
+        protected override void Awake()
+        {
+            base.Awake();
+            // --- æ–°å¢ï¼šè·å–æ ¸å¿ƒç»„ä»¶ ---
+            CoreController = GetComponent<PlayerController>();
+            AnimController = GetComponentInChildren<AnimatorController>();
 
-    }
-    public override void EnterDeath()
-    {
-        base.EnterDeath();
-        OnPlayerDeath?.Invoke();
-        stateMachine.ChangeState(deadState);
-    }
-    public void EnterAttackStateWithDelay()
-    {
-        if(queueAttackCo!=null)
-            StopCoroutine(queueAttackCo);
-        queueAttackCo = StartCoroutine(EnterAttackStateWithDelayCo());
-    }
+            // åˆå§‹åŒ–æ‰€æœ‰çŠ¶æ€
+            idleState = new Player_IdleState(this, stateMachine, AnimParam.Grounded);
+            moveState = new Player_MoveState(this, stateMachine, AnimParam.Grounded);
+            jumpState = new Player_JumpState(this, stateMachine, AnimParam.Jump);
+            wallSlideState = new Player_WallSlideState(this, stateMachine, AnimParam.WallSlide);
+            wallJumpState = new Player_WallJumpState(this, stateMachine, AnimParam.Jump);
+            dashState = new Player_DashState(this, stateMachine, AnimParam.Dash);
+            basicAttackState = new Player_BasicAttackState(this, stateMachine, AnimParam.BasicAttack);
+            jumpAttackState = new Player_JumpAttackState(this, stateMachine, AnimParam.JumpAttack);
+            deadState = new Player_DeadState(this, stateMachine, AnimParam.Dead);
+            counterAttackState = new Player_CounterAttackState(this, stateMachine, AnimParam.CounterAttack);
+        }
 
-    private IEnumerator EnterAttackStateWithDelayCo()
-    {
-        yield return new WaitForEndOfFrame();
-        stateMachine.ChangeState(basicAttackState);
+        protected override void Start()
+        {
+            base.Start();
+            stateMachine.Initialize(idleState);
+        }
+
+        protected override void Update()
+        {
+            CoreController.GatherInput(); // gather input before states read it (same-frame)
+            base.Update();
+        }
+
+        protected override void FixedUpdate()
+        {
+
+            base.FixedUpdate();
+
+        }
+        public override void EnterDeath()
+        {
+            base.EnterDeath();
+            OnPlayerDeath?.Invoke();
+            stateMachine.ChangeState(deadState);
+            stateMachine.SwitchOffStateMachine();
+        }
+        public void EnterAttackStateWithDelay()
+        {
+            if(queueAttackCo!=null)
+                StopCoroutine(queueAttackCo);
+            queueAttackCo = StartCoroutine(EnterAttackStateWithDelayCo());
+        }
+
+        private IEnumerator EnterAttackStateWithDelayCo()
+        {
+            yield return new WaitForEndOfFrame();
+            stateMachine.ChangeState(basicAttackState);
+        }
     }
 }

@@ -1,42 +1,46 @@
 using UnityEngine;
-using Unity.Cinemachine; // ×¢Òâ£ºUnity 6 / Cinemachine 3.x ÃüÃû¿Õ¼ä¿ÉÄÜ²»Í¬£¬¾É°æÓÃ Cinemachine
 
-public class CameraFallFollow : MonoBehaviour
+namespace Game.Parallax
 {
-    [Header("References")]
-    public CinemachineCamera cmCamera; // ÒıÓÃÄãµÄĞéÄâÏà»ú
-    public Rigidbody2D playerRb;       // ÒıÓÃ½ÇÉ«µÄ¸ÕÌå
+    using Unity.Cinemachine; // æ³¨æ„ï¼šUnity 6 / Cinemachine 3.x å‘½åç©ºé—´å¯èƒ½ä¸åŒï¼Œæ—§ç‰ˆç”¨ Cinemachine
 
-    [Header("Settings")]
-    public float jumpDamping = 1f;     // ÌøÔ¾/Æ½µØÊ±µÄÆ½»¬¶È (Âı)
-    public float fallDamping = 0.2f;   // ÏÂÂäÊ±µÄÆ½»¬¶È (¿ì)
-    public float fallThreshold = -0.1f; // ÏÂÂäËÙ¶ÈãĞÖµ
-
-    private CinemachinePositionComposer _composer;
-
-    void Start()
+    public class CameraFollow : MonoBehaviour
     {
-        if (cmCamera != null)
-        {
-            // »ñÈ¡ Position Composer ×é¼ş
-            _composer = cmCamera.GetComponent<CinemachinePositionComposer>();
-        }
-    }
+        [Header("References")]
+        public CinemachineCamera cmCamera; // å¼•ç”¨ä½ çš„è™šæ‹Ÿç›¸æœº
+        public Rigidbody2D playerRb;       // å¼•ç”¨è§’è‰²çš„åˆšä½“
 
-    void Update()
-    {
-        if (_composer == null || playerRb == null) return;
+        [Header("Settings")]
+        public float jumpDamping = 1f;     // è·³è·ƒ/å¹³åœ°æ—¶çš„å¹³æ»‘åº¦ (æ…¢)
+        public float fallDamping = 0.2f;   // ä¸‹è½æ—¶çš„å¹³æ»‘åº¦ (å¿«)
+        public float fallThreshold = -0.1f; // ä¸‹è½é€Ÿåº¦é˜ˆå€¼
 
-        // ¼ì²âÍæ¼Ò Y ÖáËÙ¶È
-        if (playerRb.linearVelocity.y < fallThreshold) // Unity 6 ÓÃ linearVelocity£¬¾É°æÓÃ velocity
+        private CinemachinePositionComposer _composer;
+
+        void Start()
         {
-            // ÕıÔÚÏÂÂä£ºÈÃÏà»ú¸ú½ôµã
-            _composer.Damping.y = fallDamping;
+            if (cmCamera != null)
+            {
+                // è·å– Position Composer ç»„ä»¶
+                _composer = cmCamera.GetComponent<CinemachinePositionComposer>();
+            }
         }
-        else
+
+        void Update()
         {
-            // ÕıÔÚÉÏÉı»òÕ¾Á¢£ºÈÃÏà»úÆ½»¬µã
-            _composer.Damping.y = jumpDamping;
+            if (_composer == null || playerRb == null) return;
+
+            // æ£€æµ‹ç©å®¶ Y è½´é€Ÿåº¦
+            if (playerRb.linearVelocity.y < fallThreshold) // Unity 6 ç”¨ linearVelocityï¼Œæ—§ç‰ˆç”¨ velocity
+            {
+                // æ­£åœ¨ä¸‹è½ï¼šè®©ç›¸æœºè·Ÿç´§ç‚¹
+                _composer.Damping.y = fallDamping;
+            }
+            else
+            {
+                // æ­£åœ¨ä¸Šå‡æˆ–ç«™ç«‹ï¼šè®©ç›¸æœºå¹³æ»‘ç‚¹
+                _composer.Damping.y = jumpDamping;
+            }
         }
     }
 }

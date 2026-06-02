@@ -1,33 +1,36 @@
 using System.Collections;
 using UnityEngine;
 
-public class Entity_VFX : MonoBehaviour
+namespace Game.Core
 {
-    private SpriteRenderer sr;
-
-    [Header("VFX")]
-    [SerializeField] private float _onDamageVfxDuration = .2f;
-    [SerializeField] private Material _onDamageMaterial;
-    private Material _originalMaterial;
-    private Coroutine _onDamageCoroutine;
-
-    public void Awake()
+    public class Entity_VFX : MonoBehaviour
     {
-        sr = GetComponentInChildren<SpriteRenderer>();
-        _originalMaterial = sr.material;
-    }
+        private SpriteRenderer sr;
 
-    public void PlayeDamageVFX()
-    {
-        if(_onDamageCoroutine!=null)
-            StopCoroutine( _onDamageCoroutine );
-        _onDamageCoroutine = StartCoroutine(OnDamageVFX());
-    }
+        [Header("VFX")]
+        [SerializeField] private float _onDamageVfxDuration = .2f;
+        [SerializeField] private Material _onDamageMaterial;
+        private Material _originalMaterial;
+        private Coroutine _onDamageCoroutine;
 
-    private IEnumerator OnDamageVFX()
-    {
-        sr.material = _onDamageMaterial;
-        yield return new WaitForSeconds(_onDamageVfxDuration);
-        sr.material = _originalMaterial;
+        public void Awake()
+        {
+            sr = GetComponentInChildren<SpriteRenderer>();
+            _originalMaterial = sr.material;
+        }
+
+        public void PlayeDamageVFX()
+        {
+            if(_onDamageCoroutine!=null)
+                StopCoroutine( _onDamageCoroutine );
+            _onDamageCoroutine = StartCoroutine(OnDamageVFX());
+        }
+
+        private IEnumerator OnDamageVFX()
+        {
+            sr.material = _onDamageMaterial;
+            yield return new WaitForSeconds(_onDamageVfxDuration);
+            sr.material = _originalMaterial;
+        }
     }
 }

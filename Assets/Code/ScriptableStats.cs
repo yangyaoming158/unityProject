@@ -7,62 +7,59 @@ namespace GController
     [CreateAssetMenu(fileName = "New Player Stats", menuName = "MyProject/Stats Preset")]
     public class ScriptableStats : ScriptableObject
     {
-        [Header("LAYERS")]
-        [Tooltip("½«´ËÏîÉèÖÃÎªÍæ¼ÒËùÔÚµÄÍ¼²ã")]
-        public LayerMask PlayerLayer;
         [Header("INPUT")]
-        [Tooltip("Ê¹ËùÓĞÊäÈë²¶×½µ½ÕûÊı¡£·ÀÖ¹ÊÖ±ú»ºÂıĞĞ×ß¡£ÍÆ¼öÉèÖÃÎªtrueÒÔÈ·±£ÊÖ±ú/¼üÅÌµÄÒ»ÖÂĞÔ¡£")]
+        [Tooltip("ä½¿æ‰€æœ‰è¾“å…¥æ•æ‰åˆ°æ•´æ•°ã€‚é˜²æ­¢æ‰‹æŸ„ç¼“æ…¢è¡Œèµ°ã€‚æ¨èè®¾ç½®ä¸ºtrueä»¥ç¡®ä¿æ‰‹æŸ„/é”®ç›˜çš„ä¸€è‡´æ€§ã€‚")]
         public bool SnapInput = true;
-        [Tooltip("ÅÊÅÀÌİ×Ó»òÅÊµÇ±ßÔµÇ°ËùĞèµÄ×îĞ¡ÊäÈë¡£±ÜÃâÊ¹ÓÃÊÖ±úÊ±µÄÒâÍâÅÊÅÀ"), Range(0.01f, 0.99f)]
+        [Tooltip("æ”€çˆ¬æ¢¯å­æˆ–æ”€ç™»è¾¹ç¼˜å‰æ‰€éœ€çš„æœ€å°è¾“å…¥ã€‚é¿å…ä½¿ç”¨æ‰‹æŸ„æ—¶çš„æ„å¤–æ”€çˆ¬"), Range(0.01f, 0.99f)]
         public float VerticalDeadZoneThreshold = 0.3f;
-        [Tooltip("Ê¶±ğ×óÓÒ·½ÏòÇ°ËùĞèµÄ×îĞ¡ÊäÈë¡£±ÜÃâÕ³ÖÍÊÖ±úµÄÆ¯ÒÆ"), Range(0.01f, 0.99f)]
+        [Tooltip("è¯†åˆ«å·¦å³æ–¹å‘å‰æ‰€éœ€çš„æœ€å°è¾“å…¥ã€‚é¿å…ç²˜æ»æ‰‹æŸ„çš„æ¼‚ç§»"), Range(0.01f, 0.99f)]
         public float HorizontalDeadZoneThreshold = 0.1f;
         [Header("MOVEMENT")]
-        [Tooltip("×î´óË®Æ½ÒÆ¶¯ËÙ¶È")]
+        [Tooltip("æœ€å¤§æ°´å¹³ç§»åŠ¨é€Ÿåº¦")]
         public float MaxSpeed = 14;
-        [Tooltip("Íæ¼Ò»ñµÃË®Æ½ËÙ¶ÈµÄÄÜÁ¦")]
+        [Tooltip("ç©å®¶è·å¾—æ°´å¹³é€Ÿåº¦çš„èƒ½åŠ›")]
         public float Acceleration = 120;
-        [Tooltip("Íæ¼ÒÍ£Ö¹µÄËÙ¶È")]
+        [Tooltip("ç©å®¶åœæ­¢çš„é€Ÿåº¦")]
         public float GroundDeceleration = 60;
-        [Tooltip("½öÔÚ¿ÕÖĞÍ£Ö¹ÊäÈëºóµÄ¿ÕÖĞ¼õËÙ")]
+        [Tooltip("ä»…åœ¨ç©ºä¸­åœæ­¢è¾“å…¥åçš„ç©ºä¸­å‡é€Ÿ")]
         public float AirDeceleration = 30;
-        [Tooltip("¿ÕÖĞÒÆ¶¯µÄ¼õËÙ¶È")]
+        [Tooltip("ç©ºä¸­ç§»åŠ¨çš„å‡é€Ÿåº¦")]
         public float AirDecelerationMultipiler = .7f;
-        [Tooltip("ÔÚµØÃæÊ±Ê©¼ÓµÄºã¶¨ÏòÏÂÁ¦¡£ÓĞÖúÓÚÔÚĞ±ÆÂÉÏĞĞ×ß"), Range(0f, -10f)]
+        [Tooltip("åœ¨åœ°é¢æ—¶æ–½åŠ çš„æ’å®šå‘ä¸‹åŠ›ã€‚æœ‰åŠ©äºåœ¨æ–œå¡ä¸Šè¡Œèµ°"), Range(0f, -10f)]
         public float GroundingForce = -1.5f;
-        [Tooltip("µØÃæºÍÌì»¨°å¼ì²âµÄ¼ì²â¾àÀë"), Range(0f, 0.5f)]
+        [Tooltip("åœ°é¢å’Œå¤©èŠ±æ¿æ£€æµ‹çš„æ£€æµ‹è·ç¦»"), Range(0f, 0.5f)]
         public float GrounderDistance = 0.05f;
 
         [Header("JUMP")]
-        [Tooltip("ÌøÔ¾Ê±Ê©¼ÓµÄË²Ê±ËÙ¶È")]
+        [Tooltip("è·³è·ƒæ—¶æ–½åŠ çš„ç¬æ—¶é€Ÿåº¦")]
         public float JumpPower = 36;
-        [Tooltip("×î´ó´¹Ö±ÏÂ½µËÙ¶È")]
+        [Tooltip("æœ€å¤§å‚ç›´ä¸‹é™é€Ÿåº¦")]
         public float MaxFallSpeed = 40;
-        [Tooltip("Íæ¼Ò»ñµÃÏÂ½µËÙ¶ÈµÄÄÜÁ¦£¬¼´¿ÕÖĞÖØÁ¦")]
+        [Tooltip("ç©å®¶è·å¾—ä¸‹é™é€Ÿåº¦çš„èƒ½åŠ›ï¼Œå³ç©ºä¸­é‡åŠ›")]
         public float FallAcceleration = 110;
-        [Tooltip("ÌáÇ°ÊÍ·ÅÌøÔ¾Ê±Ôö¼ÓµÄÖØÁ¦±¶Êı")]
+        [Tooltip("æå‰é‡Šæ”¾è·³è·ƒæ—¶å¢åŠ çš„é‡åŠ›å€æ•°")]
         public float JumpEndEarlyGravityModifier = 3;
-        [Tooltip("ÍÁÀÇÌøÔ¾Ê§Ğ§Ç°µÄÊ±¼ä¡£ÍÁÀÇÌøÔ¾ÔÊĞíÔÚÀë¿ª±ßÔµºóÈÔÄÜÖ´ĞĞÌøÔ¾")]
+        [Tooltip("åœŸç‹¼è·³è·ƒå¤±æ•ˆå‰çš„æ—¶é—´ã€‚åœŸç‹¼è·³è·ƒå…è®¸åœ¨ç¦»å¼€è¾¹ç¼˜åä»èƒ½æ‰§è¡Œè·³è·ƒ")]
         public float CoyoteTime = .15f;
-        [Tooltip("ÌøÔ¾»º³åµÄÊ±¼ä³¤¶È¡£ÕâÔÊĞíÔÚÊµ¼Ê´¥µØÇ°½øĞĞÌøÔ¾ÊäÈë")]
+        [Tooltip("è·³è·ƒç¼“å†²çš„æ—¶é—´é•¿åº¦ã€‚è¿™å…è®¸åœ¨å®é™…è§¦åœ°å‰è¿›è¡Œè·³è·ƒè¾“å…¥")]
         public float JumpBuffer = .2f;
-        [Tooltip("¶ş¶ÎÌøËÙ¶È")]
-        public float DoubleJumpPower = 18;
         [Header("Dashing")]
-        [Tooltip("³å´ÌËÙ¶È")]
+        [Tooltip("å†²åˆºé€Ÿåº¦")]
         public float DashSpeed = 30f;
-        [Tooltip("³å´Ì¹ı³Ì³ÖĞøÊ±³¤")]
+        [Tooltip("å†²åˆºè¿‡ç¨‹æŒç»­æ—¶é•¿")]
         public float DashDuration = 1f;
-        [Tooltip("³å´ÌÀäÈ´Ê±¼ä")]
+        [Tooltip("å†²åˆºå†·å´æ—¶é—´")]
         public float DashCoolDownTime = 1f;
         [Header("Wall Mechanics")]
-        [Tooltip("Ë®Æ½Ç½±Ú¼ì²âµÄ¼ì²â¾àÀë"), Range(0f, 0.5f)]
+        [Tooltip("æ°´å¹³å¢™å£æ£€æµ‹çš„æ£€æµ‹è·ç¦»"), Range(0f, 0.5f)]
         public float WallCheckDistance = 0.05f;
-        [Tooltip("»¬Ç½Ê±µÄ×î´óÏÂÂäËÙ¶È")]
+        [Tooltip("æ»‘å¢™æ—¶çš„æœ€å¤§ä¸‹è½é€Ÿåº¦")]
         public float WallSlideSpeed = 2f;
-        [Tooltip("»¬Ç½Ê±µÄ¼õËÙ·ù¶È")]
+        [Tooltip("æ»‘å¢™æ—¶çš„å‡é€Ÿå¹…åº¦")]
         public float WallSlideMutipiler = .3f;
-        [Tooltip("µÅÇ½Ìø·½Ïò¼°Á¦¶È")]
+        [Tooltip("è¹¬å¢™è·³æ–¹å‘åŠåŠ›åº¦")]
         public Vector2 WallJumpForce;
+        [Tooltip("Seconds of horizontal-control lockout after a wall jump")]
+        public float WallJumpLockoutTime = 0.2f;
     }
 }

@@ -1,25 +1,25 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
+using Game.Player;
 
-public class EnemyState : EntityState
+namespace Game.Enemy
 {
-    protected Enemy enemy;
-    protected PhysicCore Core { get; private set; }
-    public EnemyState(Enemy enemy,StateMachine stateMachine, string stateName) : base(stateMachine, stateName)
+    public class EnemyState : EntityState
     {
-        this.enemy = enemy;
-        animator = enemy.animator;
-        this.Core = enemy.Core;
-    }
-    public override void LogicUpdate()
-    {
-        base.LogicUpdate();
-    }
-    public override void UpdateAnimParameters()
-    {
-        base.UpdateAnimParameters();
-        float battleAnimSpeedMultipiler = enemy._battleMoveSpeed / enemy.moveSpeed;
-        animator.SetFloat("BattleSpeedAnimMultip", battleAnimSpeedMultipiler);
-        animator.SetFloat("MoveSpeedAnimMultip", enemy.moveSpeedAnimMultip);
-        animator.SetFloat("XVelocity", enemy.Core.RB.linearVelocity.x);
+        protected Enemy enemy;
+        public EnemyState(Enemy enemy,StateMachine stateMachine, string stateName) : base(stateMachine, stateName)
+        {
+            this.enemy = enemy;
+            animator = enemy.animator;
+        }
+        public override void UpdateAnimParameters()
+        {
+            base.UpdateAnimParameters();
+            float battleAnimSpeedMultipiler = enemy.battleMoveSpeed / enemy.moveSpeed;
+            animator.SetFloat(AnimParam.BattleSpeedAnimMultip, battleAnimSpeedMultipiler);
+            animator.SetFloat(AnimParam.MoveSpeedAnimMultip, enemy.moveSpeedAnimMultip);
+            animator.SetFloat(AnimParam.XVelocity, enemy.Core.Rb.linearVelocity.x);
+        }
     }
 }

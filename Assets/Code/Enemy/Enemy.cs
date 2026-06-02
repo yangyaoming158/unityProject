@@ -1,90 +1,97 @@
 using UnityEngine;
-using static UnityEditor.Experimental.GraphView.GraphView;
+using Game.Core;
+using Game.Movement;
+using Game.Player;
 
-public class Enemy : Entity
+namespace Game.Enemy
 {
-
-    #region States
-    public Enemy_IdleState idleState;
-    public Enemy_MoveState moveState;
-    public Enemy_AttackState attackState;
-    public Enemy_BattleState battleState;
-    public Enemy_DeadState deadState;
-    public Enemy_StunnedState stunnedState;
-    #endregion
-
-    [Header("Movement Details")]
-    public float idleTime = 2;
-    public float moveSpeed = 1.4f;
-    [Range(0,2)]
-    public float moveSpeedAnimMultip = 1;
-
-    [Header("EnemyStunned Details")]
-    public float stunnedDuration = 1;
-    public Vector2 stunnedVelocity = new Vector2(3,2);
-    protected bool canBeStunned;
-
-    [Header("EnemyAttack")]
-    public float _battleMoveSpeed = 3;
-    public float _attackDistance = 2;
-    public float _battleTimeDuration = 5;
-    public float _minRetreatDistance = 1;
-    public Vector2 retreatVelocity;
-    
-
-    #region Core Components
-    // --- ĞÂÔö£º³ÖÓĞºËĞÄ×é¼şµÄÒıÓÃ ---
-    public PhysicCore Core { get; private set; }
-    public AnimatorController AnimController { get; private set; }
-    public Transform player { get; private set; }
-
-    #endregion
-
-    public void EnableCounterWindow(bool enable)=> canBeStunned = enable;
-
-    private void HandlePlayerDead()
+    public class Enemy : Entity
     {
-        stateMachine.ChangeState(idleState);
-    }
-    public void TryEnterBattleState(Transform player)
-    {
-        if (stateMachine.currentState == battleState || stateMachine.currentState == attackState)
-            return;
-        this.player = player;
-        stateMachine.ChangeState(battleState);
-    }
 
-    public Transform GetPlayerReference() // ¶àÖÖ»ñÈ¡Íæ¼ÒTransform×é¼şµÄ·½Ê½
-    {
-        if (player == null) // ÉäÏß¼ì²â
-            player = Core.PlayerDetection().transform;
-        return player; // ÈôÎŞ¼ì²âÔò·µ»Ø¿Õ£¬¼ÌĞøÑ²Âß
-        // Èô¼ì²âµ½Íæ¼Ò¹¥»÷£¬ÔòÖ±½Ó·µ»Ø»ñÈ¡µ½µÄÍæ¼Ò×é¼ş
-    }
+        #region States
+        public Enemy_IdleState idleState;
+        public Enemy_MoveState moveState;
+        public Enemy_AttackState attackState;
+        public Enemy_BattleState battleState;
+        public Enemy_DeadState deadState;
+        public Enemy_StunnedState stunnedState;
+        #endregion
 
-    public override void EnterDeath()
-    {
-        base.EnterDeath();
-        stateMachine.ChangeState(deadState);
-    }
-    protected override void Awake()
-    {
-        base.Awake();
-        Core = GetComponent<PhysicCore>();
-        if (Core == null) Debug.LogError("Enemy ÎïÌåÉÏÈ±ÉÙ PhysicCore ×é¼ş£¡");
-    }
+        [Header("Stats")]
+        [SerializeField] private EnemyStats _stats;
+        protected bool canBeStunned;
 
-    protected override void Update()
-    {
-        base.Update();
-        
-    }
-    private void OnEnable()
-    {
-        Player.OnPlayerDeath += HandlePlayerDead;
-    }
-    private void OnDisable()
-    {
-        Player.OnPlayerDeath -= HandlePlayerDead;
+        // æ•°å€¼ç»Ÿä¸€ç”± EnemyStats(ScriptableObject) æä¾›ï¼Œä¾¿äºå¤šæ•Œäººå…±äº«ä¸é›†ä¸­è°ƒå‚ï¼ˆå¯¹é½ç©å®¶çš„ ScriptableStatsï¼‰
+        public float idleTime => _stats.idleTime;
+        public float moveSpeed => _stats.moveSpeed;
+        public float moveSpeedAnimMultip => _stats.moveSpeedAnimMultip;
+        public float stunnedDuration => _stats.stunnedDuration;
+        public Vector2 stunnedVelocity => _stats.stunnedVelocity;
+        public float battleMoveSpeed => _stats.battleMoveSpeed;
+        public float attackDistance => _stats.attackDistance;
+        public float battleTimeDuration => _stats.battleTimeDuration;
+        public float minRetreatDistance => _stats.minRetreatDistance;
+        public Vector2 retreatVelocity => _stats.retreatVelocity;
+
+        #region Core Components
+        // --- æ–°å¢ï¼šæŒæœ‰æ ¸å¿ƒç»„ä»¶çš„å¼•ç”¨ ---
+        public PhysicCore Core { get; private set; }
+        public AnimatorController AnimController { get; private set; }
+        public Transform player { get; private set; }
+
+        #endregion
+
+        public void EnableCounterWindow(bool enable)=> canBeStunned = enable;
+
+        private void HandlePlayerDead()
+        {
+            stateMachine.ChangeState(idleState);
+        }
+        public void TryEnterBattleState(Transform player)
+        {
+            if (stateMachine.currentState == battleState || stateMachine.currentState == attackState)
+                return;
+            this.player = player;
+            stateMachine.ChangeState(battleState);
+        }
+
+        public Transform GetPlayerReference() // å¤šç§è·å–ç©å®¶Transformç»„ä»¶çš„æ–¹å¼
+        {
+            if (player == null) // å°„çº¿æ£€æµ‹
+                player = Core.PlayerDetection().transform;
+            return player; // è‹¥æ— æ£€æµ‹åˆ™è¿”å›ç©ºï¼Œç»§ç»­å·¡é€»
+            // è‹¥æ£€æµ‹åˆ°ç©å®¶æ”»å‡»ï¼Œåˆ™ç›´æ¥è¿”å›è·å–åˆ°çš„ç©å®¶ç»„ä»¶
+        }
+
+        public override void EnterDeath()
+        {
+            base.EnterDeath();
+            stateMachine.ChangeState(deadState);
+            stateMachine.SwitchOffStateMachine();
+        }
+        protected override void Awake()
+        {
+            base.Awake();
+            Core = GetComponent<PhysicCore>();
+            if (Core == null) Debug.LogError("Enemy ç‰©ä½“ä¸Šç¼ºå°‘ PhysicCore ç»„ä»¶ï¼");
+            BuildStates();
+        }
+
+        // å­ç±»åœ¨æ­¤æ„é€ å„è‡ªçš„çŠ¶æ€å®ä¾‹ï¼ˆæ­¤æ—¶ Core / animator / stateMachine å‡å·²å°±ç»ªï¼‰
+        protected virtual void BuildStates() { }
+
+        protected override void Update()
+        {
+            base.Update();
+
+        }
+        private void OnEnable()
+        {
+            Game.Player.Player.OnPlayerDeath += HandlePlayerDead;
+        }
+        private void OnDisable()
+        {
+            Game.Player.Player.OnPlayerDeath -= HandlePlayerDead;
+        }
     }
 }

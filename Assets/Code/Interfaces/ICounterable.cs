@@ -1,7 +1,10 @@
 using UnityEngine;
 
-public interface ICounterable
+namespace Game.Core
 {
-    public bool CanBeCounter {get;}
-    public void HandleCounter();
+    public interface ICounterable
+    {
+        public bool CanBeCounter {get;}
+        public void HandleCounter();
+    }
 }

@@ -1,69 +1,71 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
 
-public class Player_DashState : PlayerState
+namespace Game.Player
 {
-    private float _dashTimer;
-    public Player_DashState(Player player, StateMachine stateMachine, string stateName) : base(player, stateMachine, stateName)
+    public class Player_DashState : PlayerState
     {
-    }
-    public override void Enter()
-    {
-        base.Enter();
-        // 1. ¿ªÆô³å´Ì±ê¼Ç
-        core.StartDashEffect();
-        // 2. ³õÊ¼»¯¼ÆÊ±Æ÷
-        _dashTimer = core._stats.DashDuration; // ¼ÙÉèÄãÔÚ Stats Àï¼ÓÁËÕâ¸ö±äÁ¿
-    }
-
-    public override void LogicUpdate()
-    {
-        base.LogicUpdate();
-
-        _dashTimer -= Time.deltaTime;
-
-        // --- ÍË³öÌõ¼ş ---
-        if (_dashTimer <= 0)
+        private float _dashTimer;
+        public Player_DashState(Player player, StateMachine stateMachine, string stateName) : base(player, stateMachine, stateName)
         {
-            if (core.IsGrounded)
-                stateMachine.ChangeState(player.idleState);
-            else
+        }
+        public override void Enter()
+        {
+            base.Enter();
+            // 1. å¼€å¯å†²åˆºæ ‡è®°
+            Core.StartDashEffect();
+            // 2. åˆå§‹åŒ–è®¡æ—¶å™¨
+            _dashTimer = Core._stats.DashDuration; // å‡è®¾ä½ åœ¨ Stats é‡ŒåŠ äº†è¿™ä¸ªå˜é‡
+        }
+
+        public override void LogicUpdate()
+        {
+            base.LogicUpdate();
+
+            _dashTimer -= Time.deltaTime;
+
+            // --- é€€å‡ºæ¡ä»¶ ---
+            if (_dashTimer <= 0)
+            {
+                if (Core.IsGrounded)
+                    stateMachine.ChangeState(player.idleState);
+                else
+                    stateMachine.ChangeState(player.jumpState);
+            }
+
+            // å¯é€‰ï¼šå…è®¸åœ¨å†²åˆºç»“æŸå‰è·³è·ƒå–æ¶ˆå†²åˆºï¼ˆDash Jumpï¼‰
+            if (Core.JumpPressed)
+            {
                 stateMachine.ChangeState(player.jumpState);
+            }
+
+            if (Core.IsWallSliding)
+            {
+                if (Core.IsGrounded)
+                    stateMachine.ChangeState(player.idleState);
+                else stateMachine.ChangeState(player.wallSlideState);
+            }
         }
 
-        // ¿ÉÑ¡£ºÔÊĞíÔÚ³å´Ì½áÊøÇ°ÌøÔ¾È¡Ïû³å´Ì£¨Dash Jump£©
-        if (core._frameInput.JumpDown)
+        public override void Exit()
         {
-            stateMachine.ChangeState(player.jumpState);
+            base.Exit();
+            // 1. å…³é—­å†²åˆºæ ‡è®°å¹¶å¼€å§‹å†·å´
+            Core.StopDashEffect();
+            // 3. å…³é”®ï¼šé‡ç½®åˆšä½“é€Ÿåº¦ï¼Œé˜²æ­¢å†²åˆºçš„å·¨å¤§æƒ¯æ€§å¸¦å…¥ä¸‹ä¸€ä¸ªçŠ¶æ€
+            // è¿™æ ·ç©å®¶åœ¨å†²åˆºç»“æŸåä¼šæœ‰ä¸€ä¸ªè‡ªç„¶çš„åœé¡¿æˆ–å›è½ï¼Œè€Œä¸æ˜¯é£å‡ºå»
+            Core.SetRigidbodyVelocity(0, 0);
         }
 
-        if (core.IsWallSliding)
+        public override void PhysicsUpdate()
         {
-            if (core.IsGrounded)
-                stateMachine.ChangeState(player.idleState);
-            else stateMachine.ChangeState(player.wallSlideState);
+            base.PhysicsUpdate();
+
+            // --- æ ¸å¿ƒç‰©ç† ---
+            // åœ¨ Dash çŠ¶æ€ä¸‹ï¼Œæˆ‘ä»¬ *ä¸* è°ƒç”¨ HandleGravity æˆ– HandleDirectionã€‚
+            // æˆ‘ä»¬åªè°ƒç”¨ PerformDashï¼Œå¼ºåˆ¶è§’è‰²ä»¥å›ºå®šé€Ÿåº¦ç›´çº¿é£è¡Œã€‚
+            Core.PerformDash();
         }
-    }
-
-    public override void Exit()
-    {
-        base.Exit();
-        // 1. ¹Ø±Õ³å´Ì±ê¼Ç²¢¿ªÊ¼ÀäÈ´
-        core.StopDashEffect();
-        // 3. ¹Ø¼ü£ºÖØÖÃ¸ÕÌåËÙ¶È£¬·ÀÖ¹³å´ÌµÄ¾Ş´ó¹ßĞÔ´øÈëÏÂÒ»¸ö×´Ì¬
-        // ÕâÑùÍæ¼ÒÔÚ³å´Ì½áÊøºó»áÓĞÒ»¸ö×ÔÈ»µÄÍ£¶Ù»ò»ØÂä£¬¶ø²»ÊÇ·É³öÈ¥
-        core.SetRigidbodyVelocity(0, 0);
-        //animator.SetBool("Grounded", true);
-    }
-
-    public override void PhysicsUpdate()
-    {
-        base.PhysicsUpdate();
-
-        // --- ºËĞÄÎïÀí ---
-        // ÔÚ Dash ×´Ì¬ÏÂ£¬ÎÒÃÇ *²»* µ÷ÓÃ HandleGravity »ò HandleDirection¡£
-        // ÎÒÃÇÖ»µ÷ÓÃ PerformDash£¬Ç¿ÖÆ½ÇÉ«ÒÔ¹Ì¶¨ËÙ¶ÈÖ±Ïß·ÉĞĞ¡£
-        core.PerformDash();
     }
 }
-    
-

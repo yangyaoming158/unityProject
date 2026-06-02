@@ -1,22 +1,28 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
+using Game.Player;
 
-public class Enemy_AnimationTrigger :EntityAnimationTrigger
+namespace Game.Enemy
 {
-    private Enemy enemy;
+    public class Enemy_AnimationTrigger :EntityAnimationTrigger
+    {
+        private Enemy enemy;
 
-    protected override void Awake()
-    {
-        base.Awake();
-        enemy = GetComponentInParent<Enemy>();
-    }
+        protected override void Awake()
+        {
+            base.Awake();
+            enemy = GetComponentInParent<Enemy>();
+        }
 
-    private void EnableCounterWindow()
-    {
-        enemy.EnableCounterWindow(true);
+        private void EnableCounterWindow()
+        {
+            enemy.EnableCounterWindow(true);
+        }
+        private void DisableCounterWindow()
+        {
+            enemy.EnableCounterWindow(false);
+        }
+
     }
-    private void DisableCounterWindow()
-    {
-        enemy.EnableCounterWindow(false);
-    }
-    
 }

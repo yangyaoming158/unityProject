@@ -1,78 +1,81 @@
-using Unity.VisualScripting;
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
+using Game.Player;
 
-public class Enemy_BattleState : EnemyState
+namespace Game.Enemy
 {
-    private Transform _player;
-    private float _lastTimeWasInBattle;
-    public Enemy_BattleState(Enemy enemy, StateMachine stateMachine, string stateName) : base(enemy, stateMachine, stateName)
+    public class Enemy_BattleState : EnemyState
     {
-    }
-    public override void Enter()
-    {
-        base.Enter();
-        UpdateBattleTime(); // µÐÈËÊÜµ½¹¥»÷Ê±Á¢¿Ì½øÈëÕ½¶·¼ÆÊ±
-        if (_player==null) // »ñÈ¡¼ì²âµ½µÄÍæ¼Ò×é¼þ
-            _player = enemy.GetPlayerReference();
-        if (ShouldRetreat())
+        private Transform _player;
+        private float _lastTimeWasInBattle;
+        public Enemy_BattleState(Enemy enemy, StateMachine stateMachine, string stateName) : base(enemy, stateMachine, stateName)
         {
-            enemy.Core.RB.linearVelocity =
-                new Vector2(enemy.retreatVelocity.x * -DirectionToPlayer(), enemy.retreatVelocity.y);
-            enemy.Core.CheckFlip(DirectionToPlayer());
         }
-            
-        Debug.Log("Enter battle");
-    }
-
-    public override void LogicUpdate()
-    {
-        base.LogicUpdate();
-        if (enemy.Core.PlayerDetection())
-            UpdateBattleTime();
-
-        if (BattleTimeIsOver())
-            stateMachine.ChangeState(enemy.idleState);
-
-        if (WithinAttackRange())
+        public override void Enter()
         {
-            // ÐÞ¸´µã£ºÔÚÇÐ»»¹¥»÷×´Ì¬Ç°£¬È·±£µÐÈËÃæ³¯Íæ¼Ò
-            // ¼´Ê¹Íæ¼ÒÔÚ±³ºó£¬ÕâÒ»²½Ò²»áÈÃµÐÈËË²¼ä×ª¹ýÀ´£¬È»ºó»Óµ¶
-            int dir = DirectionToPlayer();
-            if (enemy.Core.FacingDirection != dir)
+            base.Enter();
+            UpdateBattleTime(); // æ•Œäººå—åˆ°æ”»å‡»æ—¶ç«‹åˆ»è¿›å…¥æˆ˜æ–—è®¡æ—¶
+            if (_player==null) // èŽ·å–æ£€æµ‹åˆ°çš„çŽ©å®¶ç»„ä»¶
+                _player = enemy.GetPlayerReference();
+            if (ShouldRetreat())
             {
-                enemy.Core.Flip();
+                enemy.Core.Rb.linearVelocity =
+                    new Vector2(enemy.retreatVelocity.x * -DirectionToPlayer(), enemy.retreatVelocity.y);
+                enemy.Core.CheckFlip(DirectionToPlayer());
             }
-            stateMachine.ChangeState(enemy.attackState);
         }
-        else
+
+        public override void LogicUpdate()
         {
-            enemy.Core.SetVelocityX(DirectionToPlayer() * enemy._battleMoveSpeed);
+            base.LogicUpdate();
+            if (enemy.Core.PlayerDetection())
+                UpdateBattleTime();
+
+            if (BattleTimeIsOver())
+                stateMachine.ChangeState(enemy.idleState);
+
+            if (WithinAttackRange())
+            {
+                // ä¿®å¤ç‚¹ï¼šåœ¨åˆ‡æ¢æ”»å‡»çŠ¶æ€å‰ï¼Œç¡®ä¿æ•Œäººé¢æœçŽ©å®¶
+                // å³ä½¿çŽ©å®¶åœ¨èƒŒåŽï¼Œè¿™ä¸€æ­¥ä¹Ÿä¼šè®©æ•Œäººçž¬é—´è½¬è¿‡æ¥ï¼Œç„¶åŽæŒ¥åˆ€
+                int dir = DirectionToPlayer();
+                if (enemy.Core.FacingDirection != dir)
+                {
+                    enemy.Core.Flip();
+                }
+                stateMachine.ChangeState(enemy.attackState);
+            }
+            else
+            {
+                enemy.Core.SetVelocityX(DirectionToPlayer() * enemy.battleMoveSpeed);
+            }
         }
+
+        private bool BattleTimeIsOver()=>Time.time > _lastTimeWasInBattle+enemy.battleTimeDuration;
+
+        private void UpdateBattleTime()
+        {
+            _lastTimeWasInBattle = Time.time;
+        }
+
+        private bool WithinAttackRange() => DistanceToPlayer() < enemy.attackDistance;
+
+        private float DistanceToPlayer()
+        {
+            if (_player == null)
+                return float.MaxValue;
+
+            return Mathf.Abs(_player.position.x - enemy.transform.position.x);
+        }
+
+        private int DirectionToPlayer()
+        {
+            if (_player == null) return 0;
+
+            return _player.position.x> enemy.transform.position.x ? 1 : -1;
+        }
+
+        public bool ShouldRetreat()=>DistanceToPlayer() < enemy.minRetreatDistance;
     }
-
-    private bool BattleTimeIsOver()=>Time.time > _lastTimeWasInBattle+enemy._battleTimeDuration;
-
-    private void UpdateBattleTime()
-    {
-        _lastTimeWasInBattle = Time.time;
-    }
-
-    private bool WithinAttackRange() => DistanceToPlayer() < enemy._attackDistance;
-
-    private float DistanceToPlayer()
-    {
-        if (_player == null)
-            return float.MaxValue;
-
-        return Mathf.Abs(_player.position.x - enemy.transform.position.x);
-    }
-
-    private int DirectionToPlayer()
-    {
-        if (_player == null) return 0;
-
-        return _player.position.x> enemy.transform.position.x ? 1 : -1;
-    }
-
-    public bool ShouldRetreat()=>DistanceToPlayer() < enemy._minRetreatDistance;
 }

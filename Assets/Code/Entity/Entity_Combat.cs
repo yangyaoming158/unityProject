@@ -1,70 +1,68 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public class Entity_Combat : MonoBehaviour
+namespace Game.Core
 {
-    [Header("TargetDetection")]
-    [SerializeField] private Transform _targetCheck;
-    [SerializeField] private LayerMask _targetLayer;
-    [SerializeField] private float _targetCheckRadius;
-
-    public float damage = 10;
-
-    //public Collider2D[] targetColliders;
-
-    // ĞÂÔö£º¼ÇÂ¼ÉÏÒ»´Î¹¥»÷µÄÖ¡Êı
-    private int _lastAttackFrame = -1;
-
-    public void PerformAttack()
+    public class Entity_Combat : MonoBehaviour
     {
-        // 1. ¡¾·ÀË«»÷»úÖÆ¡¿
-        // Èç¹ûµ±Ç°Ö¡Êı ºÍ ÉÏÒ»´Î¹¥»÷Ö¡Êı ÏàÍ¬£¬ËµÃ÷ÕâÊÇÍ¬Ò»Ö¡ÄÚµÄÖØ¸´µ÷ÓÃ
-        // Ö±½ÓÍË³ö£¬²»Ö´ĞĞ¹¥»÷
-        if (Time.frameCount == _lastAttackFrame)
+        [Header("TargetDetection")]
+        [SerializeField] private Transform _targetCheck;
+        [SerializeField] private LayerMask _targetLayer;
+        [SerializeField] private float _targetCheckRadius;
+
+        public float damage = 10;
+
+        // æ–°å¢ï¼šè®°å½•ä¸Šä¸€æ¬¡æ”»å‡»çš„å¸§æ•°
+        private int _lastAttackFrame = -1;
+
+        public void PerformAttack()
         {
-            Debug.LogWarning($"[Frame {Time.frameCount}] ¼ì²âµ½ÖØ¸´µÄ¹¥»÷µ÷ÓÃ£¬ÒÑÀ¹½Ø£¡");
-            return;
-        }
-
-        // ¸üĞÂ¼ÇÂ¼
-        _lastAttackFrame = Time.frameCount;
-
-        // --------------------------------------------------
-        // ÏÂÃæÊÇÄãÔ­±¾µÄ¹¥»÷Âß¼­
-        // --------------------------------------------------
-
-        Debug.Log($"=== [Frame {Time.frameCount}] ·¢Æğ¹¥»÷¼ì²â ===");
-
-        var detectedColliders = GetDetectedCollider();
-        List<Entity_Health> hitTargets = new List<Entity_Health>(); // Ö®Ç°µÄÈ¥ÖØÂß¼­Ò²Òª±£Áô
-
-        foreach (var targetCollider in detectedColliders)
-        {
-            IDamagable damagable = targetCollider.GetComponent<IDamagable>();
-            Entity_Health targetHP = targetCollider.GetComponent<Entity_Health>();
-
-            // ½áºÏÖ®Ç°µÄ List È¥ÖØ£¬·ÀÖ¹¶à Collider ÎÊÌâ
-            // 2.¹Ø¼üÅĞ¶¨£º
-            // A. ¶Ô·½±ØĞëÓĞÑªÌõ (targetHP != null)
-            // B. ¶Ô·½±ØĞëÃ»ÓĞÔÚÕâ¸ö¹¥»÷Ö¡±»´¦Àí¹ı (!hitTargets.Contains(targetHP))
-            // C. ¶Ô·½±ØĞëÓĞ¼Ì³Ğ¿É¹¥»÷µÄ½Ó¿Ú
-            if (damagable != null && targetHP != null && !hitTargets.Contains(targetHP))
+            // 1. ã€é˜²åŒå‡»æœºåˆ¶ã€‘
+            // å¦‚æœå½“å‰å¸§æ•° å’Œ ä¸Šä¸€æ¬¡æ”»å‡»å¸§æ•° ç›¸åŒï¼Œè¯´æ˜è¿™æ˜¯åŒä¸€å¸§å†…çš„é‡å¤è°ƒç”¨
+            // ç›´æ¥é€€å‡ºï¼Œä¸æ‰§è¡Œæ”»å‡»
+            if (Time.frameCount == _lastAttackFrame)
             {
-                hitTargets.Add(targetHP);// 3. ½«Õâ¸öµĞÈË¼ÓÈë¡°ÒÑ´ò»÷¡±Ãûµ¥
-                damagable.TakeDamage(damage, transform);
-                Debug.Log($" -> ÃüÖĞÄ¿±ê: {targetCollider.name}");
+                return;
+            }
+
+            // æ›´æ–°è®°å½•
+            _lastAttackFrame = Time.frameCount;
+
+            // --------------------------------------------------
+            // ä¸‹é¢æ˜¯ä½ åŸæœ¬çš„æ”»å‡»é€»è¾‘
+            // --------------------------------------------------
+
+            var detectedColliders = GetDetectedCollider();
+            List<Entity_Health> hitTargets = new List<Entity_Health>(); // ä¹‹å‰çš„å»é‡é€»è¾‘ä¹Ÿè¦ä¿ç•™
+
+            foreach (var targetCollider in detectedColliders)
+            {
+                IDamagable damagable = targetCollider.GetComponent<IDamagable>();
+                Entity_Health targetHP = targetCollider.GetComponent<Entity_Health>();
+
+                // ç»“åˆä¹‹å‰çš„ List å»é‡ï¼Œé˜²æ­¢å¤š Collider é—®é¢˜
+                // 2.å…³é”®åˆ¤å®šï¼š
+                // A. å¯¹æ–¹å¿…é¡»æœ‰è¡€æ¡ (targetHP != null)
+                // B. å¯¹æ–¹å¿…é¡»æ²¡æœ‰åœ¨è¿™ä¸ªæ”»å‡»å¸§è¢«å¤„ç†è¿‡ (!hitTargets.Contains(targetHP))
+                // C. å¯¹æ–¹å¿…é¡»æœ‰ç»§æ‰¿å¯æ”»å‡»çš„æ¥å£
+                if (damagable != null && targetHP != null && !hitTargets.Contains(targetHP))
+                {
+                    hitTargets.Add(targetHP);// 3. å°†è¿™ä¸ªæ•ŒäººåŠ å…¥â€œå·²æ‰“å‡»â€åå•
+                    damagable.TakeDamage(damage, transform);
+                }
             }
         }
-    }
-    public Collider2D[] GetDetectedCollider()
-    {
-        //ÔÚÔ­ĞÍÇøÓò¼ì²â±»¹¥»÷µÄ¶ÔÏó
-        return Physics2D.OverlapCircleAll(_targetCheck.position, _targetCheckRadius, _targetLayer);
-    }
+        public Collider2D[] GetDetectedCollider()
+        {
+            //åœ¨åŸå‹åŒºåŸŸæ£€æµ‹è¢«æ”»å‡»çš„å¯¹è±¡
+            return Physics2D.OverlapCircleAll(_targetCheck.position, _targetCheckRadius, _targetLayer);
+        }
 
-    public void OnDrawGizmosSelected()
-    {
-        Gizmos.color = Color.blue;
-        Gizmos.DrawWireSphere(_targetCheck.position, _targetCheckRadius);
+        public void OnDrawGizmosSelected()
+        {
+            if (_targetCheck == null) return;
+            Gizmos.color = Color.blue;
+            Gizmos.DrawWireSphere(_targetCheck.position, _targetCheckRadius);
+        }
     }
 }

@@ -1,35 +1,36 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
+using Game.Player;
 
-public class EnemySkeleton : Enemy,ICounterable
+namespace Game.Enemy
 {
-    public bool CanBeCounter { get => canBeStunned; }
-
-    protected override void Awake()
+    public class EnemySkeleton : Enemy,ICounterable
     {
-        base.Awake();
+        public bool CanBeCounter { get => canBeStunned; }
 
-        idleState = new Enemy_IdleState(this, stateMachine, "Idle");
-        moveState = new Enemy_MoveState(this, stateMachine, "Move");
-        attackState = new Enemy_AttackState(this, stateMachine, "Attack");
-        battleState = new Enemy_BattleState(this, stateMachine, "Battle");
-        deadState = new Enemy_DeadState(this, stateMachine, "Dead");
-        stunnedState = new Enemy_StunnedState(this, stateMachine, "Stunned");
+        protected override void BuildStates()
+        {
+            idleState = new Enemy_IdleState(this, stateMachine, AnimParam.Idle);
+            moveState = new Enemy_MoveState(this, stateMachine, AnimParam.Move);
+            attackState = new Enemy_AttackState(this, stateMachine, AnimParam.Attack);
+            battleState = new Enemy_BattleState(this, stateMachine, AnimParam.Battle);
+            deadState = new Enemy_DeadState(this, stateMachine, AnimParam.Dead);
+            stunnedState = new Enemy_StunnedState(this, stateMachine, AnimParam.Stunned);
+        }
+
+        protected override void Start()
+        {
+            base.Start();
+            stateMachine.Initialize(idleState);
+        }
+
+        public void HandleCounter()
+        {
+            if(CanBeCounter is false)
+                return;
+            stateMachine.ChangeState(stunnedState);
+        }
+
     }
-
-    protected override void Start()
-    {
-        base.Start();
-        stateMachine.Initialize(idleState);
-    }
-
-
-
-    public void HandleCounter()
-    {
-        if(CanBeCounter is false)
-            return;
-        stateMachine.ChangeState(stunnedState);
-    }
-
-
 }

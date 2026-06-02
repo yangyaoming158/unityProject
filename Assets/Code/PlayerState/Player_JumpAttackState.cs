@@ -1,55 +1,64 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
 
-public class Player_JumpAttackState : PlayerState
+namespace Game.Player
 {
-    private bool touchedGround;
-    public Player_JumpAttackState(Player player, StateMachine stateMachine, string stateName) : base(player, stateMachine, stateName)
+    public class Player_JumpAttackState : PlayerState
     {
-    }
-    public override void Enter()
-    {
-        base.Enter();
-        touchedGround = false;
-        core.SetRigidbodyVelocity(player.jumpAttackVelocity.x*core.FacingDirection, player.jumpAttackVelocity.y);
-    }
-    public override void LogicUpdate()
-    {
-        base.LogicUpdate();
-        if (core.IsGrounded && touchedGround == false)
+        private bool touchedGround;
+        public Player_JumpAttackState(Player player, StateMachine stateMachine, string stateName) : base(player, stateMachine, stateName)
         {
-            touchedGround = true;
-            animator.SetTrigger("JumpAttackTrigger");
-            core.SetRigidbodyVelocity(0, 0);
+        }
+        public override void Enter()
+        {
+            base.Enter();
+            stateTimer = 4f; // safety net for jump-attack landing/trigger
+            touchedGround = false;
+            Core.SetRigidbodyVelocity(player.jumpAttackVelocity.x*Core.FacingDirection, player.jumpAttackVelocity.y);
+        }
+        public override void LogicUpdate()
+        {
+            base.LogicUpdate();
+            if (Core.IsGrounded && touchedGround == false)
+            {
+                touchedGround = true;
+                animator.SetTrigger(AnimParam.JumpAttackTrigger);
+                Core.SetRigidbodyVelocity(0, 0);
+            }
+            else if (touchedGround && !Core.IsGrounded && !triggerCalled)
+            {
+                touchedGround = false; // slid off the edge before recovery; resume falling
+            }
+
+            if (stateTimer < 0)
+                stateMachine.ChangeState(player.idleState);
+
+            if (triggerCalled)
+            {
+                stateMachine.ChangeState(player.idleState);
+            }
         }
 
-        if(triggerCalled&& core.IsGrounded)
+        public override void PhysicsUpdate()
         {
-            stateMachine.ChangeState(player.idleState);
+            base.PhysicsUpdate();
+            if (!touchedGround)
+            {
+                // åœ¨ç©ºä¸­æ—¶ï¼Œåº”ç”¨é‡åŠ›
+                Core.HandleGravity();
+
+                // å¯é€‰ï¼šå¦‚æžœä½ æƒ³å…è®¸ç©ºä¸­ç¨å¾®è°ƒæ•´ä½ç½®ï¼Œå¯ä»¥åŠ  HandleDirection
+                // Core.HandleDirection(); 
+
+                Core.ApplyMovement();
+            }
+            else
+            {
+                // è½åœ°åŽï¼Œè®¾ç½®ä¸º0ï¼Œæˆ–è€…åº”ç”¨æ‘©æ“¦åŠ›
+                Core.SetRigidbodyVelocity(0, 0);
+            }
         }
-    }
 
-    public override void PhysicsUpdate()
-    {
-        base.PhysicsUpdate();
-        if (!touchedGround)
-        {
-            // ÔÚ¿ÕÖÐÊ±£¬Ó¦ÓÃÖØÁ¦
-            core.HandleGravity();
-
-            // ¿ÉÑ¡£ºÈç¹ûÄãÏëÔÊÐí¿ÕÖÐÉÔÎ¢µ÷ÕûÎ»ÖÃ£¬¿ÉÒÔ¼Ó HandleDirection
-            // core.HandleDirection(); 
-
-            core.ApplyMovement();
-        }
-        else
-        {
-            // ÂäµØºó£¬ÉèÖÃÎª0£¬»òÕßÓ¦ÓÃÄ¦²ÁÁ¦
-            core.SetRigidbodyVelocity(0, 0);
-        }
-    }
-
-    public override void Exit()
-    {
-        base.Exit();
     }
 }

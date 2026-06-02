@@ -1,84 +1,84 @@
 using UnityEngine;
 
-public class Entity_Health : MonoBehaviour,IDamagable
+namespace Game.Core
 {
-    [SerializeField] protected bool isDead;
-    [SerializeField] protected float maxHealth = 100;
-    protected float health;
-    
-    private Entity_VFX entity_VFX;
-    private Entity _entity;
-
-    [Header("Death Settings")]
-    [SerializeField] private float _destroyDelay = 2f; // Ê¬Ìå±£ÁôÊ±¼ä
-
-    [Header("On Damage Knockback")]
-    // »÷ÍËÐ§¹û±äÁ¿
-    [SerializeField] private float _knockbackDuration = .2f;
-    [SerializeField] private Vector2 _onDamageKnockback = new Vector2(1.5f, 2.5f);
-    [Header("On Heavy Damage Knockback")]
-    // ÖØ»÷Ð§¹û±äÁ¿
-    [Range(0, 1)]
-    [SerializeField] private float _heavyKnockThreshold = .3f;
-    [SerializeField] private float _heavyKnockDuration = .5f;
-    [SerializeField] private Vector2 _onHeavyDamageKnockback = new Vector2(7f, 7f);
-
-    public void Awake()
+    public class Entity_Health : MonoBehaviour,IDamagable
     {
-        entity_VFX = GetComponent<Entity_VFX>();
-        _entity = GetComponent<Entity>();
-        health = maxHealth;
-    }
+        [SerializeField] protected bool isDead;
+        [SerializeField] protected float maxHealth = 100;
+        protected float health;
 
-    public virtual void TakeDamage(float damage,Transform damageDealer)
-    {
-        if (isDead) return;
-        float duration = CalculateDuration(damage);
-        Vector2 knockbackDir = CalculateKnockback(damage, damageDealer);
-        entity_VFX?.PlayeDamageVFX();
-        
+        private Entity_VFX entity_VFX;
+        private Entity _entity;
 
-        _entity?.ReciveKnockback(knockbackDir, duration);
-        ReduceHealth(damage);
-    }
+        [Header("Death Settings")]
+        [SerializeField] private float _destroyDelay = 2f; // å°¸ä½“ä¿ç•™æ—¶é—´
 
-    private Vector2 CalculateKnockback(float damage,Transform damageDealer)
-    {
-        
+        [Header("On Damage Knockback")]
+        // å‡»é€€æ•ˆæžœå˜é‡
+        [SerializeField] private float _knockbackDuration = .2f;
+        [SerializeField] private Vector2 _onDamageKnockback = new Vector2(1.5f, 2.5f);
+        [Header("On Heavy Damage Knockback")]
+        // é‡å‡»æ•ˆæžœå˜é‡
+        [Range(0, 1)]
+        [SerializeField] private float _heavyKnockThreshold = .3f;
+        [SerializeField] private float _heavyKnockDuration = .5f;
+        [SerializeField] private Vector2 _onHeavyDamageKnockback = new Vector2(7f, 7f);
 
-        // --- ¼ÆËã»÷ÍË·½Ïò ---
-        // Ä¬ÈÏÏòÓÒ»÷ÍË
-        Vector2 knockbackDir = IsHeavyDamage(damage)? _onHeavyDamageKnockback: _onDamageKnockback;
-
-        // Èç¹û¹¥»÷ÕßÔÚÓÒ±ß£¬Ó¦¸ÃÏò×ó»÷ÍË£¬ËùÒÔ X ·­×ª
-        if (damageDealer.position.x > transform.position.x)
+        protected virtual void Awake()
         {
-            knockbackDir.x *= -1;
+            entity_VFX = GetComponent<Entity_VFX>();
+            _entity = GetComponent<Entity>();
+            health = maxHealth;
         }
-        // ------------------
-        return knockbackDir;
-    }
 
-    private float CalculateDuration(float damage)
-    {
-        return IsHeavyDamage(damage)?_heavyKnockDuration:_knockbackDuration;
-    }
+        public virtual void TakeDamage(float damage,Transform damageDealer)
+        {
+            if (isDead) return;
+            float duration = CalculateDuration(damage);
+            Vector2 knockbackDir = CalculateKnockback(damage, damageDealer);
+            entity_VFX?.PlayeDamageVFX();
 
-    private bool IsHeavyDamage(float damage) => damage / maxHealth >= _heavyKnockThreshold;
 
-    protected virtual void ReduceHealth(float damage)
-    {
-        health-=damage;
-        Debug.Log("¼õÉÙÑªÁ¿" + damage);
-        Debug.Log("µ±Ç°ÑªÁ¿" + health);
-        if (health < 0) EntityDead();
-    }
+            _entity?.ReciveKnockback(knockbackDir, duration);
+            ReduceHealth(damage);
+        }
 
-    protected virtual void EntityDead()
-    {
-        isDead=true;
-        Debug.Log("Entity is Dead");
-        _entity.EnterDeath();
-        Destroy(gameObject, _destroyDelay);
+        private Vector2 CalculateKnockback(float damage,Transform damageDealer)
+        {
+
+
+            // --- è®¡ç®—å‡»é€€æ–¹å‘ ---
+            // é»˜è®¤å‘å³å‡»é€€
+            Vector2 knockbackDir = IsHeavyDamage(damage)? _onHeavyDamageKnockback: _onDamageKnockback;
+
+            // å¦‚æžœæ”»å‡»è€…åœ¨å³è¾¹ï¼Œåº”è¯¥å‘å·¦å‡»é€€ï¼Œæ‰€ä»¥ X ç¿»è½¬
+            if (damageDealer.position.x > transform.position.x)
+            {
+                knockbackDir.x *= -1;
+            }
+            // ------------------
+            return knockbackDir;
+        }
+
+        private float CalculateDuration(float damage)
+        {
+            return IsHeavyDamage(damage)?_heavyKnockDuration:_knockbackDuration;
+        }
+
+        private bool IsHeavyDamage(float damage) => damage / maxHealth >= _heavyKnockThreshold;
+
+        protected virtual void ReduceHealth(float damage)
+        {
+            health-=damage;
+            if (health <= 0) EntityDead();
+        }
+
+        protected virtual void EntityDead()
+        {
+            isDead=true;
+            _entity.EnterDeath();
+            Destroy(gameObject, _destroyDelay);
+        }
     }
 }

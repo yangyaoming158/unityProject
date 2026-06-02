@@ -1,43 +1,49 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
+using Game.Player;
 
-public class Enemy_AttackState : EnemyState
+namespace Game.Enemy
 {
-    public Enemy_AttackState(Enemy enemy, StateMachine stateMachine, string stateName) : base(enemy, stateMachine, stateName)
+    public class Enemy_AttackState : EnemyState
     {
-    }
-
-    public override void Enter()
-    {
-        base.Enter();
-        // ¼ÙÉè DirectionToPlayer() ·µ»Ø 1 (ÓÒ)
-        // Èç¹ûµ±Ç°ËÙ¶ÈÊÇÏò×óµÄ (¸ºÊı)£¬ËµÃ÷ÕıÔÚºó³·£¬ÄÇ¾Í²»Òª¹éÁã£¡
-        // Èç¹ûµ±Ç°ËÙ¶ÈÊÇÏòÓÒµÄ (ÕıÊı)£¬ËµÃ÷ÊÇ×·»÷¹ıÀ´µÄ£¬¸Ï½ôÍ£ÏÂ£¡
-
-        // »ñÈ¡³¯Ïò (1 »ò -1)
-        int facingDir = enemy.Core.FacingDirection;
-
-        // »ñÈ¡µ±Ç°Ë®Æ½ËÙ¶È
-        float currentVelX = enemy.Core.RB.linearVelocity.x;
-
-        // Âß¼­£ºÈç¹ûËÙ¶È·½ÏòºÍÃæ³¯·½ÏòÏà·´£¨ËµÃ÷ÔÚºó³·£©£¬¾Í±£ÁôËÙ¶È¡£
-        // ·ñÔò£¨×·»÷»ò¾²Ö¹£©£¬¾Í¹éÁã¡£
-        if (Mathf.Sign(currentVelX) != Mathf.Sign(facingDir) && Mathf.Abs(currentVelX) > 0.1f)
+        public Enemy_AttackState(Enemy enemy, StateMachine stateMachine, string stateName) : base(enemy, stateMachine, stateName)
         {
-            // ÕıÔÚºó³·ÖĞ£¬ÔÊĞí¹ßĞÔ»¬¶¯£¬²»ÉèÎª0
         }
-        else
+
+        public override void Enter()
         {
-            // ÆÕÍ¨×·»÷¹¥»÷£¬Ô­µØÕ¾¶¨
-            enemy.Core.SetVelocity(0, 0);
+            base.Enter();
+            stateTimer = 3f; // safety: exit if attack anim event never fires
+            // å‡è®¾ DirectionToPlayer() è¿”å› 1 (å³)
+            // å¦‚æœå½“å‰é€Ÿåº¦æ˜¯å‘å·¦çš„ (è´Ÿæ•°)ï¼Œè¯´æ˜æ­£åœ¨åæ’¤ï¼Œé‚£å°±ä¸è¦å½’é›¶ï¼
+            // å¦‚æœå½“å‰é€Ÿåº¦æ˜¯å‘å³çš„ (æ­£æ•°)ï¼Œè¯´æ˜æ˜¯è¿½å‡»è¿‡æ¥çš„ï¼Œèµ¶ç´§åœä¸‹ï¼
+
+            // è·å–æœå‘ (1 æˆ– -1)
+            int facingDir = enemy.Core.FacingDirection;
+
+            // è·å–å½“å‰æ°´å¹³é€Ÿåº¦
+            float currentVelX = enemy.Core.Rb.linearVelocity.x;
+
+            // é€»è¾‘ï¼šå¦‚æœé€Ÿåº¦æ–¹å‘å’Œé¢æœæ–¹å‘ç›¸åï¼ˆè¯´æ˜åœ¨åæ’¤ï¼‰ï¼Œå°±ä¿ç•™é€Ÿåº¦ã€‚
+            // å¦åˆ™ï¼ˆè¿½å‡»æˆ–é™æ­¢ï¼‰ï¼Œå°±å½’é›¶ã€‚
+            if (Mathf.Sign(currentVelX) != Mathf.Sign(facingDir) && Mathf.Abs(currentVelX) > 0.1f)
+            {
+                // æ­£åœ¨åæ’¤ä¸­ï¼Œå…è®¸æƒ¯æ€§æ»‘åŠ¨ï¼Œä¸è®¾ä¸º0
+            }
+            else
+            {
+                // æ™®é€šè¿½å‡»æ”»å‡»ï¼ŒåŸåœ°ç«™å®š
+                enemy.Core.SetVelocity(0, 0);
+            }
         }
-        //enemy.Core.SetVelocity(0, 0);
-    }
 
-    public override void LogicUpdate()
-    {
-        base.LogicUpdate();
+        public override void LogicUpdate()
+        {
+            base.LogicUpdate();
 
-        if (triggerCalled)
-            stateMachine.ChangeState(enemy.battleState);
+            if (triggerCalled || stateTimer < 0)
+                stateMachine.ChangeState(enemy.battleState);
+        }
     }
 }

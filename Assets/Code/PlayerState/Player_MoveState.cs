@@ -1,54 +1,47 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
 
-public class Player_MoveState : PlayerState
+namespace Game.Player
 {
-    public Player_MoveState(Player player, StateMachine stateMachine, string stateName) : base(player, stateMachine, stateName) { }
-
-    public override void Enter()
+    public class Player_MoveState : PlayerState
     {
-        base.Enter();
-    }
-    public override void HandleInput()
-    {
-        base.HandleInput();
+        public Player_MoveState(Player player, StateMachine stateMachine, string stateName) : base(player, stateMachine, stateName) { }
 
-        // µ±Ã»ÓÐË®Æ½ÒÆ¶¯ÊäÈëÊ±£¬ÇÐ»»»Ø´ý»ú×´Ì¬
-        if (core.FrameInput.x == 0)
+        public override void HandleInput()
         {
-            stateMachine.ChangeState(player.idleState);
+            base.HandleInput();
+
+            // å½“æ²¡æœ‰æ°´å¹³ç§»åŠ¨è¾“å…¥æ—¶ï¼Œåˆ‡æ¢å›žå¾…æœºçŠ¶æ€
+            if (Core.FrameInput.x == 0)
+            {
+                stateMachine.ChangeState(player.idleState);
+            }
+
+            // å¦‚æžœæ­£åœ¨å‘ä¸Š â†’ JumpState
+            if (!Core.IsGrounded)
+            {
+                stateMachine.ChangeState(player.jumpState);
+            }
+
+            if (Core.AttackPressed)
+            {
+                stateMachine.ChangeState(player.basicAttackState);
+            }
+            if (Core.CounterPressed)
+                stateMachine.ChangeState(player.counterAttackState);
         }
 
-        
-
-        // Èç¹ûÕýÔÚÏòÉÏ ¡ú JumpState
-        if (!core.IsGrounded && core._rb.linearVelocity.y > 0 )
+        public override void PhysicsUpdate()
         {
-            stateMachine.ChangeState(player.jumpState);
+            base.PhysicsUpdate();
+
+            Core.CheckFlip();
+            Core.HandleDirection();
+            Core.HandleJump();
+            Core.HandleGravity();
+            Core.ApplyMovement();
         }
 
-        if (Input.GetMouseButtonDown(0))
-        {
-            stateMachine.ChangeState(player.basicAttackState);
-        }
-        if (Input.GetMouseButtonDown(1))
-            stateMachine.ChangeState(player.counterAttackState);
-    }
-
-
-
-    public override void PhysicsUpdate()
-    {
-        base.PhysicsUpdate();
-
-        core.CheckFlip();
-        core.HandleDirection();
-        core.HandleJump();
-        core.HandleGravity();
-        core.ApplyMovement();
-    }
-
-    public override void Exit()
-    {
-        base.Exit();
     }
 }

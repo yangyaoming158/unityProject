@@ -1,14 +1,20 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
+using Game.Player;
 
-public class Enemy_GroundedState : EnemyState
+namespace Game.Enemy
 {
-    public Enemy_GroundedState(Enemy enemy, StateMachine stateMachine, string stateName) : base(enemy, stateMachine, stateName)
+    public class Enemy_GroundedState : EnemyState
     {
-    }
-    public override void LogicUpdate()
-    {
-        base.LogicUpdate();
-        if (enemy.Core.PlayerDetection())
-            stateMachine.ChangeState(enemy.battleState);
+        public Enemy_GroundedState(Enemy enemy, StateMachine stateMachine, string stateName) : base(enemy, stateMachine, stateName)
+        {
+        }
+        public override void LogicUpdate()
+        {
+            base.LogicUpdate();
+            if (enemy.Core.PlayerDetection())
+                stateMachine.ChangeState(enemy.battleState);
+        }
     }
 }

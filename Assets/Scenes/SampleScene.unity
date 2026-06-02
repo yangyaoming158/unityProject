@@ -1089,16 +1089,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3915cea5b9b3f7249aa3e5b95de152db, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  idleTime: 1
-  moveSpeed: 1.4
-  moveSpeedAnimMultip: 1
-  stunnedDuration: 1
-  stunnedVelocity: {x: 3, y: 2}
-  _battleMoveSpeed: 3
-  _attackDistance: 2
-  _battleTimeDuration: 3
-  _minRetreatDistance: 1
-  retreatVelocity: {x: 3, y: 1}
+  _stats: {fileID: 11400000, guid: a3b619caf02434846ba0a6dcbc1db7ae, type: 2}
 --- !u!4 &857166030
 Transform:
   m_ObjectHideFlags: 0
@@ -11430,6 +11421,7 @@ MonoBehaviour:
   jumpAttackVelocity: {x: 5, y: 0}
   attackVelocityDuration: 0.1
   comboResetTime: 2
+  comboInputWindow: 0.1
 --- !u!114 &1563372631
 MonoBehaviour:
   m_ObjectHideFlags: 0

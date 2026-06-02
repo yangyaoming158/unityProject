@@ -1,119 +1,125 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
 
-public class Player_BasicAttackState : PlayerState
+namespace Game.Player
 {
-
-    private float _attackVelocityTimer;
-    private float _stateTimer; // ÐÂÔö£º×´Ì¬¼ÆÊ±Æ÷
-    private bool _comboAttackQueued;
-
-    private const int FirstComboIndex = 1;
-    private int _attackDir;
-    private int comboIndex = 1;
-    private int comboLimit = 3;
-    private float lastTimeAttacked;
-    public Player_BasicAttackState(Player player, StateMachine stateMachine, string stateName) : base(player, stateMachine, stateName)
+    public class Player_BasicAttackState : PlayerState
     {
-        if (comboLimit != player.attackVelocity.Length)
+
+        private float _attackVelocityTimer;
+        private float _stateTimer; // æ–°å¢žï¼šçŠ¶æ€è®¡æ—¶å™¨
+        private bool _comboAttackQueued;
+
+        private const int FirstComboIndex = 1;
+        private int _attackDir;
+        private int comboIndex = 1;
+        private int comboLimit = 3;
+        private float lastTimeAttacked;
+        public Player_BasicAttackState(Player player, StateMachine stateMachine, string stateName) : base(player, stateMachine, stateName)
         {
-            comboLimit = player.attackVelocity.Length;
-        }
-    }
-
-    public override void Enter()
-    {
-        base.Enter();
-        //core.StartAttackEffect();
-        _comboAttackQueued = false;
-        _stateTimer = 0; // ½øÈë×´Ì¬Ê±ÖØÖÃ¼ÆÊ±Æ÷
-        ResetComboIndex();
-
-        if(core.FrameInput.x!=0)
-            _attackDir = (int)core.FrameInput.x;
-        else
-            _attackDir = core.FacingDirection;
-
-        // 2. ¹Ø¼üÐÞ¸´£ºÈç¹û¹¥»÷·½ÏòºÍµ±Ç°Ãæ³¯·½Ïò²»Ò»ÖÂ£¬ÊÖ¶¯·­×ª£¡
-        if (_attackDir != core.FacingDirection)
-        {
-            core.Flip(); // µ÷ÓÃ PlayerController ÀïµÄ Flip ·½·¨
-        }
-
-        animator.SetInteger("BasicAttackIndex", comboIndex);
-        ApplyAttackVelocity();
-    }
-
-    
-
-    public override void LogicUpdate()
-    {
-        base.LogicUpdate(); 
-        _stateTimer += Time.deltaTime; // ÀÛ¼ÓÊ±¼ä
-        if (_stateTimer > 0.1f && Input.GetMouseButtonDown(0))
-        {
-            QueueNextAttack();
-        }
-        if (triggerCalled)
-        {
-            if (_comboAttackQueued)
+            if (comboLimit != player.attackVelocity.Length)
             {
-                animator.SetBool(stateName, false);
-                player.EnterAttackStateWithDelay();
+                comboLimit = player.attackVelocity.Length;
             }
+        }
+
+        public override void Enter()
+        {
+            base.Enter();
+            stateTimer = 3f; // safety net if attack anim trigger never fires
+            _comboAttackQueued = false;
+            _stateTimer = 0; // è¿›å…¥çŠ¶æ€æ—¶é‡ç½®è®¡æ—¶å™¨
+            ResetComboIndex();
+
+            if(Core.FrameInput.x!=0)
+                _attackDir = (int)Core.FrameInput.x;
             else
+                _attackDir = Core.FacingDirection;
+
+            // 2. å…³é”®ä¿®å¤ï¼šå¦‚æžœæ”»å‡»æ–¹å‘å’Œå½“å‰é¢æœæ–¹å‘ä¸ä¸€è‡´ï¼Œæ‰‹åŠ¨ç¿»è½¬ï¼
+            if (_attackDir != Core.FacingDirection)
+            {
+                Core.Flip(); // è°ƒç”¨ PlayerController é‡Œçš„ Flip æ–¹æ³•
+            }
+
+            animator.SetInteger(AnimParam.BasicAttackIndex, comboIndex);
+            ApplyAttackVelocity();
+        }
+
+        public override void LogicUpdate()
+        {
+            base.LogicUpdate(); 
+            _stateTimer += Time.deltaTime; // ç´¯åŠ æ—¶é—´
+            if (_stateTimer > player.comboInputWindow && Core.AttackPressed)
+            {
+                QueueNextAttack();
+            }
+            if (!triggerCalled && stateTimer < 0)
             {
                 stateMachine.ChangeState(player.idleState);
+                return;
             }
-            
-            //Debug.Log("triggered");
+            if (triggerCalled)
+            {
+                if (_comboAttackQueued)
+                {
+                    animator.SetBool(stateName, false);
+                    player.EnterAttackStateWithDelay();
+                }
+                else
+                {
+                    stateMachine.ChangeState(player.idleState);
+                }
+
+            }
         }
-    }
 
-    private void QueueNextAttack()
-    {
-        if(comboIndex<comboLimit) _comboAttackQueued = true;
-
-    }
-
-    public override void PhysicsUpdate()
-    {
-        base.PhysicsUpdate();
-        HandleAttackVelocity();
-    }
-
-    public override void Exit()
-    {
-        base.Exit();
-        core.EndAttackEffect();
-        comboIndex++;
-        lastTimeAttacked = Time.time;
-        //animator.SetBool("Grounded", true);
-    }
-
-    private void HandleAttackVelocity()
-    {
-        _attackVelocityTimer -= Time.deltaTime;
-        if (_attackVelocityTimer < 0)
+        private void QueueNextAttack()
         {
-            core.SetRigidbodyVelocity(0, 0);
+            if(comboIndex<comboLimit) _comboAttackQueued = true;
+
         }
-    }
-    private void ApplyAttackVelocity()
-    {
-        Vector2 attackVelocity = player.attackVelocity[comboIndex-1];
-        _attackVelocityTimer = player.attackVelocityDuration;
-        core.SetRigidbodyVelocity(attackVelocity.x*_attackDir, attackVelocity.y);
-    }
 
-    private void ResetComboIndex()
-    {
-        if (Time.time > lastTimeAttacked+player.comboResetTime)
+        public override void PhysicsUpdate()
         {
-            comboIndex = FirstComboIndex;
+            base.PhysicsUpdate();
+            HandleAttackVelocity();
         }
-        if (comboIndex > comboLimit)
+
+        public override void Exit()
         {
-            comboIndex = FirstComboIndex;
+            base.Exit();
+            Core.EndAttackEffect();
+            comboIndex++;
+            lastTimeAttacked = Time.time;
+        }
+
+        private void HandleAttackVelocity()
+        {
+            _attackVelocityTimer -= Time.deltaTime;
+            if (_attackVelocityTimer < 0)
+            {
+                Core.SetRigidbodyVelocity(0, 0);
+            }
+        }
+        private void ApplyAttackVelocity()
+        {
+            Vector2 attackVelocity = player.attackVelocity[comboIndex-1];
+            _attackVelocityTimer = player.attackVelocityDuration;
+            Core.SetRigidbodyVelocity(attackVelocity.x*_attackDir, attackVelocity.y);
+        }
+
+        private void ResetComboIndex()
+        {
+            if (Time.time > lastTimeAttacked+player.comboResetTime)
+            {
+                comboIndex = FirstComboIndex;
+            }
+            if (comboIndex > comboLimit)
+            {
+                comboIndex = FirstComboIndex;
+            }
         }
     }
 }

@@ -1,53 +1,47 @@
 using UnityEngine;
+using Game.Core;
+using Game.Movement;
 
-public class Player_JumpState : PlayerState
+namespace Game.Player
 {
-    public Player_JumpState(Player player, StateMachine stateMachine, string stateName) : base(player, stateMachine, stateName)
+    public class Player_JumpState : PlayerState
     {
-    }
-    public override void Enter()
-    {
-        base.Enter();
-    }
-    public override void HandleInput()
-    {
-        base.HandleInput();
-
-        
-        if (core.IsGrounded&&Mathf.Abs(core._rb.linearVelocity.y) < 0.1f)
+        public Player_JumpState(Player player, StateMachine stateMachine, string stateName) : base(player, stateMachine, stateName)
         {
-            stateMachine.ChangeState(player.idleState);
+        }
+        public override void HandleInput()
+        {
+            base.HandleInput();
+
+            if (Core.IsGrounded&&Mathf.Abs(Core.Rb.linearVelocity.y) < 0.1f)
+            {
+                stateMachine.ChangeState(player.idleState);
+            }
+
+            if (Core.IsWallSliding && Core.Rb.linearVelocity.y < 0 && !Core.IsGrounded&&!Core.IsWallJumpLocked)
+            {
+                stateMachine.ChangeState(player.wallSlideState);
+            }
+
+            if (Core.AttackPressed)
+            {
+                stateMachine.ChangeState(player.jumpAttackState);
+            }
+
         }
 
-        if (core.IsWallSliding && core._rb.linearVelocity.y < 0 && !core.IsGrounded&&!core.IsWallJumpLocked)
+        public override void PhysicsUpdate()
         {
-            stateMachine.ChangeState(player.wallSlideState);
+            base.PhysicsUpdate();
+
+            Core.CheckFlip();
+            Core.HandleDirection();
+            // å…³é”®ï¼šåœ¨ç©ºä¸­æ—¶ï¼Œæˆ‘ä»¬ä»ç„¶éœ€è¦è°ƒç”¨ HandleJump()ï¼
+            // å› ä¸º HandleJump() ä¸ä»…ä»…æ˜¯â€œå¼€å§‹è·³è·ƒâ€ï¼Œå®ƒè¿˜è´Ÿè´£æ£€æµ‹â€œæå‰æ¾æ‰‹â€ä»¥å®žçŽ°å°è·³ã€‚
+            Core.HandleJump();
+            Core.HandleGravity();
+            Core.ApplyMovement();
         }
 
-        if (Input.GetMouseButtonDown(0))
-        {
-            stateMachine.ChangeState(player.jumpAttackState);
-        }
-
-    }
-
-    public override void PhysicsUpdate()
-    {
-        base.PhysicsUpdate();
-
-
-        core.CheckFlip();
-        core.HandleDirection();
-        // ¹Ø¼ü£ºÔÚ¿ÕÖÐÊ±£¬ÎÒÃÇÈÔÈ»ÐèÒªµ÷ÓÃ HandleJump()£¡
-        // ÒòÎª HandleJump() ²»½ö½öÊÇ¡°¿ªÊ¼ÌøÔ¾¡±£¬Ëü»¹¸ºÔð¼ì²â¡°ÌáÇ°ËÉÊÖ¡±ÒÔÊµÏÖÐ¡Ìø¡£
-        core.HandleJump();
-        core.HandleGravity();
-        core.ApplyMovement();
-    }
-
-    public override void Exit()
-    {
-        base.Exit();
-        
     }
 }
