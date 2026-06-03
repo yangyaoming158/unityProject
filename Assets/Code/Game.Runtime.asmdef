@@ -2,7 +2,8 @@
     "name": "Game.Runtime",
     "rootNamespace": "",
     "references": [
-        "Unity.Cinemachine"
+        "Unity.Cinemachine",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

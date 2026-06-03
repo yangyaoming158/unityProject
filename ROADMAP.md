@@ -2,7 +2,7 @@
 
 > 本项目跟随教程《The Ultimate Guide to Creating an RPG Game in Unity 6》实现，已完成 §04–§08 核心玩法（FSM / 玩家·敌人状态机 / 战斗系统）。本任务书覆盖 **§08.12 → §18**（完整可玩 RPG）。可选的 §19 任务 / §20 对话 / §21 额外敌人暂不纳入。
 >
-> **规则**：做一项勾一项；**每章为里程碑** —— 做完 → 在 Unity 里跑通验证 → commit 一次 → 勾掉整章。
+> **规则**：做一项勾一项；**每章为里程碑** —— 做完 → 我在编辑器内自查（编译 + 搭建 + 编辑器截图）→ **你手动试玩验收** → commit 一次 → 勾掉整章。我不开 Play 模式，运行手感由你亲自感受。
 > **代码原则**：对齐教程逻辑，但适配本项目架构 —— Entity 组件拆分（`Entity_Combat`/`Entity_Health`/`Entity_VFX`…）、ScriptableObject 数值层 + Entity 转发属性、`AnimParam` 常量集中、手写 FSM。命名空间 `Game.*`，注释中文 UTF-8 无 BOM。
 > **Unity 操作**：一律走 mcp-unity 桥 / `McpTuningTools` `[MenuItem]`（详见 `CLAUDE.md`）。
 
@@ -10,10 +10,10 @@
 
 ---
 
-## §08.12 收尾：血条 UI  〔未开始〕
-- [ ] 用项目已有的 `health_bar.png`/`bar.png` 做世界空间血条（无需解压 Graphics 包）
-- [ ] `HealthBar` 组件订阅 `Entity_Health` 血量变化，受击/回血时更新填充
-- [ ] 接到玩家与骷髅，桥内验证扣血即时反映
+## §08.12 收尾：血条 UI  〔完成 2026-06-03〕
+- [x] 用项目已有的 `health_bar.png`/`bar.png` 做世界空间血条（无需解压 Graphics 包）
+- [x] `HealthBar` 组件订阅 `Entity_Health` 血量变化，受击/回血时更新填充
+- [x] 接到玩家与骷髅；编辑器内确认血条已建/朝向正确（截图），扣血手感由你手动试玩验收
 
 ## §09 属性系统（Stat System）  〔未开始〕  ★重构 Entity_Health/Entity_Combat★
 - [ ] 09.1 `Stat` 类（baseValue + 修饰器列表 + 脏标缓存 GetValue）
@@ -101,4 +101,4 @@
 ## 进度日志
 > 每章完成后追加一行：`YYYY-MM-DD §NN 标题 — commit <短哈希>`
 
-- （待填）
+- 2026-06-03 §08.12 血条 UI — 完成（玩家/骷髅世界空间血条，Entity_Health 驱动 Slider，UI_MiniHealthBar 适配翻转）

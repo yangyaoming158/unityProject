@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Game.Core
 {
@@ -10,6 +11,7 @@ namespace Game.Core
 
         private Entity_VFX entity_VFX;
         private Entity _entity;
+        private Slider healthBar; // 子物体上的世界空间血条（uGUI Slider），可为空
 
         [Header("Death Settings")]
         [SerializeField] private float _destroyDelay = 2f; // 尸体保留时间
@@ -29,7 +31,9 @@ namespace Game.Core
         {
             entity_VFX = GetComponent<Entity_VFX>();
             _entity = GetComponent<Entity>();
+            healthBar = GetComponentInChildren<Slider>();
             health = maxHealth;
+            UpdateHealthBar();
         }
 
         public virtual void TakeDamage(float damage,Transform damageDealer)
@@ -71,7 +75,15 @@ namespace Game.Core
         protected virtual void ReduceHealth(float damage)
         {
             health-=damage;
+            UpdateHealthBar();
             if (health <= 0) EntityDead();
+        }
+
+        // 将当前血量比例同步到血条（无血条时安全跳过）
+        private void UpdateHealthBar()
+        {
+            if (healthBar == null) return;
+            healthBar.value = health / maxHealth;
         }
 
         protected virtual void EntityDead()
