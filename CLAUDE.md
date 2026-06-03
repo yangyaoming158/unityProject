@@ -16,6 +16,14 @@ All gameplay code is namespaced under **`Game.*`**, split by folder/layer: `Game
 - **Encoding:** source comments are Chinese; all `.cs` files have been normalized to **UTF-8 (no BOM)** (they were previously a GBK/UTF-8 mix). Keep new and edited files UTF-8; if a file ever shows mojibake again, something re-saved it as GBK — re-normalize it before editing.
 - **Input:** despite `com.unity.inputsystem` being installed, gameplay reads input via the **legacy** `Input.GetAxisRaw`/`GetKey`/`GetMouseButton` API. It is gathered once per frame in `PlayerController.GatherInput` into a `FrameInput` struct and exposed to states via read-only accessors (`FrameInput` for move, plus `JumpPressed`/`DashPressed`/`AttackPressed`/`CounterPressed`) — states don't poll `Input` directly. Don't assume the new Input System is wired up.
 
+## Unity operations — sole channel: the mcp-unity bridge
+
+Any operation that takes effect **inside the Unity Editor** MUST go through the **mcp-unity bridge** (`mcp__mcp-unity__*` tools) or through `[MenuItem]` helpers in `Assets/Editor/McpTuningTools.cs` invoked via `execute_menu_item`. This is the single authorized path — do **not** hand-edit `.unity`/`.prefab`/`.asset`/`.meta`/`.controller` YAML to effect editor changes, and do **not** ask the user to click through the editor for routine work. Editor work this covers: creating/moving/configuring GameObjects & components, building/editing Animator graphs, creating prefabs/materials, importing or slicing sprites, refreshing the AssetDatabase, entering Play mode, capturing screenshots, running tests.
+
+- **Two exceptions stay as direct file ops** (not the bridge): (1) authoring/editing `.cs` source with Edit/Write; (2) placing imported art on disk — copy the `.png` **and** its `.png.meta` **together** (only-PNG copies make Unity mint a new GUID and lose slicing/refs), then make it live with `AssetDatabase.Refresh` through the bridge.
+- **Preconditions / gotchas:** the bridge only responds while Unity is **open and visible** (not minimized) — a timeout almost always means it's covered/minimized. After creating a brand-new `.cs`, run `execute_menu_item "Assets/Refresh"` **before** `recompile_scripts` (otherwise `CS0246`). Adding/changing an `.asmdef` triggers a full assembly rebuild on the next refresh. When extending `McpTuningTools.cs`, fully-qualify `UnityEditor.Animations.AnimatorController` (the project's own `AnimatorController` MonoBehaviour shadows it).
+- When the bridge lacks a native capability (e.g. building animation clips / animator nodes), add a `[MenuItem]` automation to `McpTuningTools.cs` (Game.Editor assembly) and call it via `execute_menu_item` rather than falling back to manual editor steps.
+
 ## Core architecture
 
 The whole game is built on a **hand-rolled state machine** driving **Animator parameters**, with two parallel entity families (Player, Enemy) sharing a common `Entity` base.
