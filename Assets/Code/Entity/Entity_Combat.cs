@@ -33,23 +33,18 @@ namespace Game.Core
             // --------------------------------------------------
 
             var detectedColliders = GetDetectedCollider();
-            List<Entity_Health> hitTargets = new List<Entity_Health>(); // 之前的去重逻辑也要保留
+            List<IDamagable> hitTargets = new List<IDamagable>(); // 去重键改为 IDamagable（敌人/玩家的 Entity_Health 与箱子的 Chest 都是 IDamagable）
 
             foreach (var targetCollider in detectedColliders)
             {
                 IDamagable damagable = targetCollider.GetComponent<IDamagable>();
-                Entity_Health targetHP = targetCollider.GetComponent<Entity_Health>();
 
-                // 结合之前的 List 去重，防止多 Collider 问题
-                // 2.关键判定：
-                // A. 对方必须有血条 (targetHP != null)
-                // B. 对方必须没有在这个攻击帧被处理过 (!hitTargets.Contains(targetHP))
-                // C. 对方必须有继承可攻击的接口
-                if (damagable != null && targetHP != null && !hitTargets.Contains(targetHP))
-                {
-                    hitTargets.Add(targetHP);// 3. 将这个敌人加入“已打击”名单
-                    damagable.TakeDamage(damage, transform);
-                }
+                // 没有可受击接口，或本次攻击帧已处理过同一目标 → 跳过（去重，防多 Collider 重复打击）
+                if (damagable == null || hitTargets.Contains(damagable))
+                    continue;
+
+                hitTargets.Add(damagable);
+                damagable.TakeDamage(damage, transform);
             }
         }
         public Collider2D[] GetDetectedCollider()
