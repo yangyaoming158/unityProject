@@ -14,6 +14,10 @@ namespace Game.Core
         private Entity_Stats _stats; // 受击端属性来源（最大生命 / 闪避 / 护甲 / 抗性），可空
         private Slider healthBar; // 子物体上的世界空间血条（uGUI Slider），可为空
 
+        [Header("Health Regen")]
+        [SerializeField] private float _regenInterval = 1f; // 生命回复间隔（秒）
+        [SerializeField] private bool _canRegen = true;
+
         [Header("Death Settings")]
         [SerializeField] private float _destroyDelay = 2f; // 尸体保留时间
 
@@ -37,6 +41,25 @@ namespace Game.Core
             // 最大生命改由属性提供（含体力反哺）；无属性实体回退到序列化的 maxHealth
             if (_stats != null) maxHealth = _stats.GetMaxHealth();
             health = maxHealth;
+            UpdateHealthBar();
+
+            // 生命回复：按 healthRegen 属性每隔 _regenInterval 回血（healthRegen=0 时为空操作）
+            if (_canRegen && _stats != null)
+                InvokeRepeating(nameof(RegenerateHealth), _regenInterval, _regenInterval);
+        }
+
+        private void RegenerateHealth()
+        {
+            if (!_canRegen || isDead) return;
+            float regen = _stats != null ? _stats.GetHealthRegen() : 0f;
+            if (regen > 0f) IncreaseHealth(regen);
+        }
+
+        // 回血（钳制到最大生命）。供生命回复与日后药水/治疗调用。
+        public void IncreaseHealth(float amount)
+        {
+            if (isDead) return;
+            health = Mathf.Min(health + amount, maxHealth);
             UpdateHealthBar();
         }
 

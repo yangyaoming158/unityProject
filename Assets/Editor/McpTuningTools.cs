@@ -337,6 +337,47 @@ public static class McpTuningTools
         Debug.Log(sb.ToString());
     }
 
+    // 临时演示用：切换玩家普攻附带的元素，便于逐个体验 冰冻/灼烧/感电（§13 装备接管后由武器决定）。
+    [MenuItem("Tools/MCP Tuning/Demo Element/Fire (Burn)")]
+    public static void SetDemoFire() => SetPlayerDemoElement(ElementType.Fire);
+
+    [MenuItem("Tools/MCP Tuning/Demo Element/Ice (Chill)")]
+    public static void SetDemoIce() => SetPlayerDemoElement(ElementType.Ice);
+
+    [MenuItem("Tools/MCP Tuning/Demo Element/Lightning (Shock)")]
+    public static void SetDemoLightning() => SetPlayerDemoElement(ElementType.Lightning);
+
+    [MenuItem("Tools/MCP Tuning/Demo Element/None (clear)")]
+    public static void SetDemoNone() => SetPlayerDemoElement(ElementType.None);
+
+    private static void SetPlayerDemoElement(ElementType element)
+    {
+        var playerAsset = AssetDatabase.LoadAssetAtPath<DefaultStatSetupSO>(PlayerStatsAssetPath);
+        if (playerAsset == null)
+        {
+            Debug.LogError("[MCP] 缺少玩家属性资产，请先运行 'Build Default Stat Assets'。");
+            return;
+        }
+
+        const float demoValue = 8f;
+        playerAsset.fireDamage = element == ElementType.Fire ? demoValue : 0f;
+        playerAsset.iceDamage = element == ElementType.Ice ? demoValue : 0f;
+        playerAsset.lightningDamage = element == ElementType.Lightning ? demoValue : 0f;
+        EditorUtility.SetDirty(playerAsset);
+        AssetDatabase.SaveAssets();
+
+        // 同步到场景里玩家的 Entity_Stats（编辑期预烘焙；运行时 Awake 也会再应用一次）
+        foreach (var stats in Object.FindObjectsByType<Entity_Stats>(FindObjectsSortMode.None))
+        {
+            if (!stats.CompareTag("Player")) continue;
+            playerAsset.ApplyTo(stats);
+            EditorUtility.SetDirty(stats);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(stats.gameObject.scene);
+        }
+
+        Debug.Log($"[MCP] 玩家演示元素已设为 {element}（对应元素伤害=8，其余清零）。");
+    }
+
     private static void EnsureFolder(string folder)
     {
         if (AssetDatabase.IsValidFolder(folder)) return;

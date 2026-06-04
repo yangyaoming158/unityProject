@@ -21,7 +21,7 @@ MonoBehaviour:
   critPower: 175
   attackSpeed: 1
   fireDamage: 0
-  iceDamage: 8
+  iceDamage: 0
   lightningDamage: 0
   maxHealth: 100
   healthRegen: 1

@@ -12128,7 +12128,7 @@ MonoBehaviour:
   fireDamage:
     baseValue: 0
   iceDamage:
-    baseValue: 8
+    baseValue: 0
   lightningDamage:
     baseValue: 0
   maxHealth:

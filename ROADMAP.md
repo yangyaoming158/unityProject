@@ -39,11 +39,12 @@
 - [x] 09.10 感电（Electrified）：每次命中累积蓄能，满 1 触发链式电击伤害（蓄能被雷抗削减）
   > 新增 `Entity_StatusHandler`；`Entity_Combat` 命中带元素时施加状态；`Entity_VFX` 加冰/火/雷颜色脉冲；`IDamagable.TakeDamage` 改返回 bool（命中才施加状态，并为 §15.9 飘字铺路）。**临时**给玩家配 8 点冰伤以演示冰冻（§13 装备接管后清零；改 SO 的 fire/lightning 可演示灼烧/感电）。
 
-**D 期 — 收尾**
-- [ ] 09.11 生命回复 + 攻速（`healthRegen`/`attackSpeed` 属性已就位待驱动）
-- [ ] 09.12 可交互增益物体（Buff GameObject）
-- [ ] 09.15 清理 + 验证：伤害走属性计算、状态效果可见、桥内验证
-- [ ] 09.16 ★搭建 `Game.Tests.EditMode` 测试程序集（引用 `Game.Runtime` + test-framework）+ §09 起手测试集：`Stat` 加/移除修饰器·脏标缓存、护甲减免、抗性上限、元素取最高+另两半值、暴击区间；经桥 `run_tests` 跑通并纳入验收门（取代临时的 `Stat Self-Test` 菜单）
+**D 期 — 收尾**（分 D-1 / D-2 两批）
+- [x] 09.11a 生命回复（healthRegen 每秒回血，钳制到最大生命；InvokeRepeating 驱动，IncreaseHealth 供日后药水复用）— D-1
+- [ ] 09.11b 攻速（attackSpeed 缩放攻击动画：Animator 加 `attackSpeedMultiplier` 参数 + 攻击态 Enter 写入）— D-2
+- [ ] 09.12 可交互增益物体（Buff GameObject，用 StatModifier 临时加成）— D-2
+- [ ] 09.15 清理 + 验证（伤害走属性、状态效果可见、桥内验证；演示元素清零回基线）— D-2 收尾
+- [x] 09.16 ★`Game.Tests.EditMode` 测试程序集 + §09 起手测试集（13 项：Stat 加/移除修饰器·脏标缓存、护甲减免与封顶、抗性 75% 封顶、闪避 85% 封顶、元素取最高+另两半值、暴击区间、普攻缩放、体力反哺生命）；`run_tests(EditMode)` 13/13 通过，取代临时 `Stat Self-Test` 菜单 — D-1
 
 ## §10 技能树系统与 UI  〔未开始〕
 - [ ] 10.1 获取素材（技能图标/字体，从章节包拷 png+meta）
@@ -119,3 +120,4 @@
 - 2026-06-04 §09 A 期（物理战斗地基）— 新增 Stat/StatType/StatModifier/Entity_Stats/DefaultStatSetupSO；伤害管线重构为属性驱动（暴击/护甲/闪避），IDamagable 升级为物理+元素多参签名；玩家/骷髅已配属性资产，编辑模式自检通过
 - 2026-06-04 §09 B 期（元素）— 元素伤害公式对齐教程（最高元素+另两半值+智力，普攻×0.6），受击端接入元素抗性（智力反哺，75% 上限）；元素暂无源故运行无感，编辑模式自检验证抗性公式
 - 2026-06-04 §09 C 期（异常状态）— 新增 Entity_StatusHandler（冰冻减速/灼烧 DoT/感电蓄能链击）；Entity_Combat 命中带元素施加状态；Entity_VFX 加冰火雷颜色脉冲；PlayerController/PhysicCore 加减速钩子；IDamagable.TakeDamage 改返回 bool；临时给玩家配冰伤演示。两实体已挂 Entity_StatusHandler，编辑模式编译/挂载/截图通过，运行手感待手动验收
+- 2026-06-04 §09 D-1（生命回复 + 测试）— Entity_Health 接入 healthRegen（每秒回血+IncreaseHealth）；新增 Game.Tests.EditMode 程序集与 §09 起手测试 13 项，run_tests 13/13 通过；加 Demo Element 菜单（火/冰/雷/清除），演示元素清零回纯物理基线。攻速/Buff 物体留 D-2
