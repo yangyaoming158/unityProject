@@ -39,6 +39,9 @@ namespace Game.Enemy
         public bool IsTouchingWall { get; private set; }
         public bool IsLedgeDetected { get; private set; } // 如果为 true，说明前方是悬崖
         public Vector2 CurrentVelocity => Rb.linearVelocity;
+
+        // 冰冻减速倍率：1 = 正常，<1 变慢（由 Enemy.SlowDownEntityCo 控制）。只作用于水平移动。
+        public float SlowMultiplier { get; set; } = 1f;
         #endregion
 
         // 内部工作变量
@@ -81,13 +84,15 @@ namespace Game.Enemy
         public void SetVelocityX(float velocity)
         {
             if (_entity.isKnock) return;
+            float moveDir = velocity;            // 保留原始方向用于翻转判断
+            velocity *= SlowMultiplier;          // 冰冻减速只压缩水平速度（不影响重力/翻转方向）
             _workspace.Set(velocity, Rb.linearVelocity.y);
             Rb.linearVelocity = _workspace;
 
             // AI 移动时，自动根据速度方向翻转 (可选，也可以手动调用 Flip)
-            if (velocity != 0)
+            if (moveDir != 0)
             {
-                CheckFlip(velocity);
+                CheckFlip(moveDir);
             }
         }
 

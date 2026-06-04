@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using Game.Core;
 using Game.Movement;
@@ -68,6 +69,21 @@ namespace Game.Enemy
             base.EnterDeath();
             stateMachine.ChangeState(deadState);
             stateMachine.SwitchOffStateMachine();
+        }
+
+        // 冰冻：压低 PhysicCore 的水平速度倍率 + 减慢动画播放，到时还原
+        protected override IEnumerator SlowDownEntityCo(float duration, float slowMultiplier)
+        {
+            float speedMult = 1f - slowMultiplier;
+            float originalAnimSpeed = animator != null ? animator.speed : 1f;
+
+            if (Core != null) Core.SlowMultiplier = speedMult;
+            if (animator != null) animator.speed = originalAnimSpeed * speedMult;
+
+            yield return new WaitForSeconds(duration);
+
+            if (Core != null) Core.SlowMultiplier = 1f;
+            if (animator != null) animator.speed = originalAnimSpeed;
         }
         protected override void Awake()
         {

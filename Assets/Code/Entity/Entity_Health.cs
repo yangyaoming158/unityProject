@@ -40,15 +40,15 @@ namespace Game.Core
             UpdateHealthBar();
         }
 
-        public virtual void TakeDamage(float physicalDamage, float elementalDamage, ElementType element, Transform damageDealer)
+        public virtual bool TakeDamage(float physicalDamage, float elementalDamage, ElementType element, Transform damageDealer)
         {
-            if (isDead) return;
+            if (isDead) return false;
 
-            // 闪避判定：躲开则不受伤、不击退
+            // 闪避判定：躲开则不受伤、不击退、不触发异常状态
             if (_stats != null && Random.value < _stats.GetEvasion())
             {
-                // TODO(Phase D)：Miss 飘字 / 闪避表现
-                return;
+                // TODO(§15.9)：Miss 飘字 / 闪避表现
+                return false;
             }
 
             // 物理过护甲减免、元素过对应抗性，再合计
@@ -67,6 +67,14 @@ namespace Game.Core
 
             _entity?.ReciveKnockback(knockbackDir, duration);
             ReduceHealth(finalDamage);
+            return true;
+        }
+
+        // 供异常状态（灼烧/感电）直接扣血：跳过闪避/护甲/击退，纯生命损失
+        public void TakeStatusDamage(float damage)
+        {
+            if (isDead) return;
+            ReduceHealth(damage);
         }
 
         private Vector2 CalculateKnockback(float damage,Transform damageDealer)

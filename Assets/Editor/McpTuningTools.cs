@@ -229,7 +229,9 @@ public static class McpTuningTools
         var player = LoadOrCreate<DefaultStatSetupSO>(PlayerStatsAssetPath);
         player.strength = 0; player.agility = 0; player.intelligence = 0; player.vitality = 0;
         player.damage = 15; player.critChance = 10; player.critPower = 175; player.attackSpeed = 1;
-        player.fireDamage = 0; player.iceDamage = 0; player.lightningDamage = 0;
+        // 【临时演示】给玩家配 8 点冰伤 → 普攻附带元素、冰冻骷髅（减速+变蓝）。
+        // §13 装备阶段由武器接管元素后，此处清零。改 fire/lightning 可换演示灼烧/感电。
+        player.fireDamage = 0; player.iceDamage = 8; player.lightningDamage = 0;
         player.maxHealth = 100; player.healthRegen = 1; player.armor = 0; player.evasion = 0;
         player.fireResistance = 0; player.iceResistance = 0; player.lightningResistance = 0;
         EditorUtility.SetDirty(player);
@@ -272,6 +274,10 @@ public static class McpTuningTools
             var go = h.gameObject;
             var stats = go.GetComponent<Entity_Stats>();
             if (stats == null) stats = go.AddComponent<Entity_Stats>();
+
+            // 异常状态驱动（冰冻/灼烧/感电），无则补挂
+            if (go.GetComponent<Entity_StatusHandler>() == null)
+                go.AddComponent<Entity_StatusHandler>();
 
             var asset = go.CompareTag("Player") ? playerAsset : skelAsset;
 

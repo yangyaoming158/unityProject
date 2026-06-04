@@ -19,6 +19,7 @@ namespace Game.Core
         #endregion
 
         private Coroutine _knockbackCo;
+        private Coroutine _slowDownCo;
         private bool _isKnock;
         public bool isKnock=>_isKnock;
         protected virtual void Awake()
@@ -79,6 +80,19 @@ namespace Game.Core
             yield return new WaitForSeconds(duration);
             Rb.linearVelocity = Vector2.zero;
             _isKnock = false;
+        }
+
+        // 冰冻减速：基类只管协程句柄，具体减速由 Player/Enemy 重写 SlowDownEntityCo
+        // （本项目移动在独立控制器 PlayerController/PhysicCore 上，故由子类各自接钩子）
+        public virtual void SlowDownEntity(float duration, float slowMultiplier)
+        {
+            if (_slowDownCo != null) StopCoroutine(_slowDownCo);
+            _slowDownCo = StartCoroutine(SlowDownEntityCo(duration, slowMultiplier));
+        }
+
+        protected virtual IEnumerator SlowDownEntityCo(float duration, float slowMultiplier)
+        {
+            yield return null;
         }
     }
 }

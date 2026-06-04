@@ -1,0 +1,131 @@
+using System.Collections;
+using UnityEngine;
+
+namespace Game.Core
+{
+    /// <summary>
+    /// 实体异常状态驱动：冰冻（减速）/ 灼烧（持续伤害 DoT）/ 感电（蓄能满→链式电击）。
+    /// 与 Entity_Health / Entity_Stats / Entity_VFX 平级挂在实体根上。命中方的 Entity_Combat
+    /// 在带元素命中时调用本组件施加对应状态。对齐教程 Entity_StatusHandler。
+    /// </summary>
+    public class Entity_StatusHandler : MonoBehaviour
+    {
+        private Entity _entity;
+        private Entity_Health _health;
+        private Entity_Stats _stats;
+        private Entity_VFX _vfx;
+
+        private ElementType _currentEffect = ElementType.None;
+
+        [Header("感电（Electrify）")]
+        [Tooltip("链式电击特效预制体（可空：留空则只扣血+黄色脉冲）")]
+        [SerializeField] private GameObject _lightningStrikeVfx;
+        [SerializeField] private float _currentCharge;
+        [SerializeField] private float _maximumCharge = 1f;
+        private Coroutine _electrifyCo;
+
+        private void Awake()
+        {
+            _entity = GetComponent<Entity>();
+            _health = GetComponent<Entity_Health>();
+            _stats = GetComponent<Entity_Stats>();
+            _vfx = GetComponent<Entity_VFX>();
+        }
+
+        /// <summary>
+        /// 能否施加该元素状态：感电可在已感电时继续叠蓄能；其它元素仅在当前无状态时可施加。
+        /// </summary>
+        public bool CanBeApplied(ElementType element)
+        {
+            if (element == ElementType.Lightning && _currentEffect == ElementType.Lightning)
+                return true;
+            return _currentEffect == ElementType.None;
+        }
+
+        // ---------------- 冰冻：减速（时长被冰抗削减） ----------------
+        public void ApplyChillEffect(float duration, float slowMultiplier)
+        {
+            float iceRes = _stats != null ? _stats.GetResistance(ElementType.Ice) : 0f;
+            float finalDuration = duration * (1f - iceRes);
+            StartCoroutine(ChillCo(finalDuration, slowMultiplier));
+        }
+
+        private IEnumerator ChillCo(float duration, float slowMultiplier)
+        {
+            _currentEffect = ElementType.Ice;
+            _entity?.SlowDownEntity(duration, slowMultiplier);
+            _vfx?.PlayOnStatusVfx(duration, ElementType.Ice);
+
+            yield return new WaitForSeconds(duration);
+            _currentEffect = ElementType.None;
+        }
+
+        // ---------------- 灼烧：持续伤害（总伤被火抗削减） ----------------
+        public void ApplyBurnEffect(float duration, float fireDamage)
+        {
+            float fireRes = _stats != null ? _stats.GetResistance(ElementType.Fire) : 0f;
+            float finalDamage = fireDamage * (1f - fireRes);
+            StartCoroutine(BurnCo(duration, finalDamage));
+        }
+
+        private IEnumerator BurnCo(float duration, float totalDamage)
+        {
+            _currentEffect = ElementType.Fire;
+            _vfx?.PlayOnStatusVfx(duration, ElementType.Fire);
+
+            const int ticksPerSecond = 2;
+            int tickCount = Mathf.Max(1, Mathf.RoundToInt(ticksPerSecond * duration));
+            float damagePerTick = totalDamage / tickCount;
+            float interval = 1f / ticksPerSecond;
+
+            for (int i = 0; i < tickCount; i++)
+            {
+                _health?.TakeStatusDamage(damagePerTick);
+                yield return new WaitForSeconds(interval);
+            }
+
+            _currentEffect = ElementType.None;
+        }
+
+        // ---------------- 感电：蓄能，满则链式电击（蓄能被雷抗削减） ----------------
+        public void ApplyElectrifyEffect(float duration, float damage, float charge)
+        {
+            float lightRes = _stats != null ? _stats.GetResistance(ElementType.Lightning) : 0f;
+            float finalCharge = charge * (1f - lightRes);
+            _currentCharge += finalCharge;
+
+            if (_currentCharge >= _maximumCharge)
+            {
+                DoLightningStrike(damage);
+                StopElectrify();
+                return;
+            }
+
+            if (_electrifyCo != null) StopCoroutine(_electrifyCo);
+            _electrifyCo = StartCoroutine(ElectrifyCo(duration));
+        }
+
+        private IEnumerator ElectrifyCo(float duration)
+        {
+            _currentEffect = ElementType.Lightning;
+            _vfx?.PlayOnStatusVfx(duration, ElementType.Lightning);
+
+            yield return new WaitForSeconds(duration);
+            StopElectrify();
+        }
+
+        private void DoLightningStrike(float damage)
+        {
+            if (_lightningStrikeVfx != null)
+                Instantiate(_lightningStrikeVfx, transform.position, Quaternion.identity);
+            _health?.TakeStatusDamage(damage);
+        }
+
+        private void StopElectrify()
+        {
+            _currentEffect = ElementType.None;
+            _currentCharge = 0f;
+            _vfx?.StopAllVfx();
+        }
+    }
+}

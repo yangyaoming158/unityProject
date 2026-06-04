@@ -16,7 +16,7 @@
 - [x] `HealthBar` 组件订阅 `Entity_Health` 血量变化，受击/回血时更新填充
 - [x] 接到玩家与骷髅；编辑器内确认血条已建/朝向正确（截图），扣血手感由你手动试玩验收
 
-## §09 属性系统（Stat System）  〔A·B 期完成 2026-06-04 · 进行中〕  ★重构 Entity_Health/Entity_Combat★
+## §09 属性系统（Stat System）  〔A·B·C 期完成 2026-06-04 · 进行中〕  ★重构 Entity_Health/Entity_Combat★
 > 分 4 期各一 commit：**A 物理地基** / B 元素 / C 异常状态 / D 收尾。
 
 **A 期 — 物理战斗地基**
@@ -34,9 +34,10 @@
   > 运行时暂无效果：当前无实体携带元素伤害，元素将于 C 期/装备阶段点亮；B 期由编辑模式自检验证抗性公式。
 
 **C 期 — 异常状态**
-- [ ] 09.8 冰冻（Chilled）状态：减速 + 降护甲（需 PlayerController/PhysicCore 减速钩子）
-- [ ] 09.9 灼烧（Burned）状态：持续伤害
-- [ ] 09.10 感电（Electrified）状态：触发链式电击
+- [x] 09.8 冰冻（Chilled）：减速（移动+动画），PlayerController/PhysicCore 各加减速倍率钩子；时长被冰抗削减（对齐教程 §09 为减速，未含降护甲）
+- [x] 09.9 灼烧（Burned）：持续伤害 DoT（2 次/秒，总伤被火抗削减）
+- [x] 09.10 感电（Electrified）：每次命中累积蓄能，满 1 触发链式电击伤害（蓄能被雷抗削减）
+  > 新增 `Entity_StatusHandler`；`Entity_Combat` 命中带元素时施加状态；`Entity_VFX` 加冰/火/雷颜色脉冲；`IDamagable.TakeDamage` 改返回 bool（命中才施加状态，并为 §15.9 飘字铺路）。**临时**给玩家配 8 点冰伤以演示冰冻（§13 装备接管后清零；改 SO 的 fire/lightning 可演示灼烧/感电）。
 
 **D 期 — 收尾**
 - [ ] 09.11 生命回复 + 攻速（`healthRegen`/`attackSpeed` 属性已就位待驱动）
@@ -117,3 +118,4 @@
 - 2026-06-03 §08.12 血条 UI — 完成（玩家/骷髅世界空间血条，Entity_Health 驱动 Slider，UI_MiniHealthBar 适配翻转）
 - 2026-06-04 §09 A 期（物理战斗地基）— 新增 Stat/StatType/StatModifier/Entity_Stats/DefaultStatSetupSO；伤害管线重构为属性驱动（暴击/护甲/闪避），IDamagable 升级为物理+元素多参签名；玩家/骷髅已配属性资产，编辑模式自检通过
 - 2026-06-04 §09 B 期（元素）— 元素伤害公式对齐教程（最高元素+另两半值+智力，普攻×0.6），受击端接入元素抗性（智力反哺，75% 上限）；元素暂无源故运行无感，编辑模式自检验证抗性公式
+- 2026-06-04 §09 C 期（异常状态）— 新增 Entity_StatusHandler（冰冻减速/灼烧 DoT/感电蓄能链击）；Entity_Combat 命中带元素施加状态；Entity_VFX 加冰火雷颜色脉冲；PlayerController/PhysicCore 加减速钩子；IDamagable.TakeDamage 改返回 bool；临时给玩家配冰伤演示。两实体已挂 Entity_StatusHandler，编辑模式编译/挂载/截图通过，运行手感待手动验收

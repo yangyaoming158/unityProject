@@ -35,6 +35,9 @@ namespace Game.Player
         public bool IsAttacking { get; private set; }
         public int FacingDirection { get; private set; } = 1;
 
+        // 冰冻减速倍率：1 = 正常，<1 变慢（由 Player.SlowDownEntityCo 控制）。作用于水平移动目标速度。
+        public float MoveSpeedMultiplier { get; set; } = 1f;
+
         // 内部变量
         private bool _grounded;
         private bool _isAgainstWall;
@@ -171,7 +174,7 @@ namespace Game.Player
             }
             else
             {
-                float targetSpeed = _frameInput.Move.x * _stats.MaxSpeed;
+                float targetSpeed = _frameInput.Move.x * _stats.MaxSpeed * MoveSpeedMultiplier;
                 if (!_grounded) targetSpeed *= _stats.AirDecelerationMultipiler; // 空中移动系数
 
                 _frameVelocity.x = Mathf.MoveTowards(_frameVelocity.x, targetSpeed, _stats.Acceleration * Time.fixedDeltaTime);

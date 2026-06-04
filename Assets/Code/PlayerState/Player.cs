@@ -86,6 +86,21 @@ namespace Game.Player
             stateMachine.ChangeState(deadState);
             stateMachine.SwitchOffStateMachine();
         }
+
+        // 冰冻：压低移动控制器的水平速度倍率 + 减慢动画播放，到时还原
+        protected override IEnumerator SlowDownEntityCo(float duration, float slowMultiplier)
+        {
+            float speedMult = 1f - slowMultiplier;
+            float originalAnimSpeed = animator != null ? animator.speed : 1f;
+
+            if (CoreController != null) CoreController.MoveSpeedMultiplier = speedMult;
+            if (animator != null) animator.speed = originalAnimSpeed * speedMult;
+
+            yield return new WaitForSeconds(duration);
+
+            if (CoreController != null) CoreController.MoveSpeedMultiplier = 1f;
+            if (animator != null) animator.speed = originalAnimSpeed;
+        }
         public void EnterAttackStateWithDelay()
         {
             if(queueAttackCo!=null)

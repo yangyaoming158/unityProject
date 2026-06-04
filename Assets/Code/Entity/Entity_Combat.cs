@@ -16,6 +16,18 @@ namespace Game.Core
         // 普攻对元素伤害的缩放（对齐教程基础攻击 0.6；技能/装备命中可另传）
         private const float BasicAttackElementalScale = 0.6f;
 
+        [Header("Status Effect")]
+        [Tooltip("异常状态默认持续时间（秒）")]
+        [SerializeField] private float _statusDefaultDuration = 3f;
+        [Tooltip("冰冻减速比例（0.5 = 减速一半）")]
+        [SerializeField] private float _chillSlowMultiplier = 0.5f;
+        [Tooltip("每次感电命中累积的蓄能（满 1 触发链式电击）")]
+        [SerializeField] private float _electrifyChargeBuildUp = 0.4f;
+        [Tooltip("灼烧总伤 = 火属性伤害 × 此系数")]
+        [SerializeField] private float _fireScale = 0.8f;
+        [Tooltip("链式电击伤害 = 雷属性伤害 × 此系数")]
+        [SerializeField] private float _lightningScale = 2.5f;
+
         private Entity_Stats _stats; // 攻击力改由属性提供（含力量/暴击/元素）
 
         // 新增：记录上一次攻击的帧数
@@ -65,9 +77,36 @@ namespace Game.Core
                     continue;
 
                 hitTargets.Add(damagable);
-                damagable.TakeDamage(physicalDamage, elementalDamage, element, transform);
+                bool gotHit = damagable.TakeDamage(physicalDamage, elementalDamage, element, transform);
+
+                // 命中且带元素 → 施加对应异常状态（闪避/未命中不触发）
+                if (gotHit && element != ElementType.None)
+                    ApplyStatusEffect(targetCollider.transform, element);
             }
         }
+
+        // 按命中元素给目标施加 冰冻 / 灼烧 / 感电（目标需挂 Entity_StatusHandler）
+        public void ApplyStatusEffect(Transform target, ElementType element)
+        {
+            var handler = target.GetComponent<Entity_StatusHandler>();
+            if (handler == null) return;
+
+            if (element == ElementType.Ice && handler.CanBeApplied(ElementType.Ice))
+                handler.ApplyChillEffect(_statusDefaultDuration, _chillSlowMultiplier);
+
+            if (element == ElementType.Fire && handler.CanBeApplied(ElementType.Fire))
+            {
+                float fireDamage = (_stats != null ? _stats.fireDamage.GetValue() : 0f) * _fireScale;
+                handler.ApplyBurnEffect(_statusDefaultDuration, fireDamage);
+            }
+
+            if (element == ElementType.Lightning && handler.CanBeApplied(ElementType.Lightning))
+            {
+                float lightningDamage = (_stats != null ? _stats.lightningDamage.GetValue() : 0f) * _lightningScale;
+                handler.ApplyElectrifyEffect(_statusDefaultDuration, lightningDamage, _electrifyChargeBuildUp);
+            }
+        }
+
         public Collider2D[] GetDetectedCollider()
         {
             //在原型区域检测被攻击的对象

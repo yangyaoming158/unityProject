@@ -15,14 +15,13 @@ namespace Game.Enemy
             _enemy = GetComponent<Enemy>();
         }
 
-        public override void TakeDamage(float physicalDamage, float elementalDamage, ElementType element, Transform damageDealer)
+        public override bool TakeDamage(float physicalDamage, float elementalDamage, ElementType element, Transform damageDealer)
         {
-            base.TakeDamage(physicalDamage, elementalDamage, element, damageDealer);
-            if (isDead)
-                return;
-            if (damageDealer.CompareTag("Player"))
+            bool hit = base.TakeDamage(physicalDamage, elementalDamage, element, damageDealer);
+            // 被玩家攻击就进入战斗（即便这下被闪避，也会被激怒）
+            if (!isDead && damageDealer.CompareTag("Player"))
                 _enemy.TryEnterBattleState(damageDealer);
-
+            return hit;
         }
     }
 }
