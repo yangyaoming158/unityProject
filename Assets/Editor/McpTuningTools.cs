@@ -319,6 +319,15 @@ public static class McpTuningTools
                 $"物理[{min:0.#}~{max:0.#}] 暴击{crits}/{samples}  " +
                 $"护甲减免={s.GetArmorMitigation() * 100f:0.#}%  闪避={s.GetEvasion() * 100f:0.#}%");
         }
+
+        // B 期：元素抗性公式验证（临时改第一个实体的火抗，算完即还原，纯内存不落盘）
+        var probe = all[0];
+        float savedFireRes = probe.fireResistance.GetBaseValue();
+        probe.fireResistance.SetBaseValue(50f);
+        float taken = 100f * (1f - probe.GetResistance(ElementType.Fire));
+        probe.fireResistance.SetBaseValue(savedFireRes);
+        sb.AppendLine($"  · 元素抗性验证({probe.name})：火抗设 50% → 100 火伤实扣 {taken:0.#}（期望 50）");
+
         Debug.Log(sb.ToString());
     }
 

@@ -51,9 +51,14 @@ namespace Game.Core
                 return;
             }
 
-            // 护甲削减物理伤害；元素抗性留待 Phase B，这里先把元素伤害原样计入
+            // 物理过护甲减免、元素过对应抗性，再合计
             float armorMitigation = _stats != null ? _stats.GetArmorMitigation() : 0f;
-            float finalDamage = physicalDamage * (1f - armorMitigation) + elementalDamage;
+            float mitigatedPhysical = physicalDamage * (1f - armorMitigation);
+
+            float resistance = _stats != null ? _stats.GetResistance(element) : 0f;
+            float mitigatedElemental = elementalDamage * (1f - resistance);
+
+            float finalDamage = mitigatedPhysical + mitigatedElemental;
 
             float duration = CalculateDuration(finalDamage);
             Vector2 knockbackDir = CalculateKnockback(finalDamage, damageDealer);

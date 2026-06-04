@@ -74,24 +74,34 @@ namespace Game.Core
         }
 
         /// <summary>
-        /// 元素伤害：取三种元素里数值最高的一种返回（含智力加成），并带出其元素类型。
-        /// 三种都≈0 时返回 0/None。命中端用，受击端再过对应抗性（Phase B）。
+        /// 元素伤害：取三种元素里数值最高的一种为主元素，另两种各贡献一半，再加智力加成。
+        /// 带出主元素类型；三种都≈0 时返回 0/None。scaleFactor 给普攻/技能各自缩放（对齐教程）。
         /// </summary>
-        public float GetElementalDamage(out ElementType element)
+        public float GetElementalDamage(out ElementType element, float scaleFactor = 1f)
         {
-            float bonus = intelligence.GetValue();        // 智力 → 元素
             float fire = fireDamage.GetValue();
             float ice = iceDamage.GetValue();
             float light = lightningDamage.GetValue();
+            float bonus = intelligence.GetValue();        // 智力 → 元素加成（每点 +1）
 
-            element = ElementType.None;
-            float highest = 0f;
-            if (fire > highest) { highest = fire; element = ElementType.Fire; }
+            float highest = fire;
+            element = ElementType.Fire;
             if (ice > highest) { highest = ice; element = ElementType.Ice; }
             if (light > highest) { highest = light; element = ElementType.Lightning; }
 
-            if (element == ElementType.None) return 0f;
-            return highest + bonus;
+            if (highest <= 0f)
+            {
+                element = ElementType.None;
+                return 0f;
+            }
+
+            // 非最高的另两种元素各贡献一半（对齐教程）
+            float bonusFire = (fire == highest) ? 0f : fire * 0.5f;
+            float bonusIce = (ice == highest) ? 0f : ice * 0.5f;
+            float bonusLight = (light == highest) ? 0f : light * 0.5f;
+            float weaker = bonusFire + bonusIce + bonusLight;
+
+            return (highest + weaker + bonus) * scaleFactor;
         }
 
         /// 护甲减免比例（0..1），经典递减公式 armor /(armor+100)，上限 85%。受击端用。

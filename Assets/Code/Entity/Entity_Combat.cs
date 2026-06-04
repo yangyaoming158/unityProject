@@ -13,6 +13,9 @@ namespace Game.Core
         [Tooltip("无 Entity_Stats 时的回退物理伤害（迁移期/无属性实体兜底）")]
         public float damage = 10;
 
+        // 普攻对元素伤害的缩放（对齐教程基础攻击 0.6；技能/装备命中可另传）
+        private const float BasicAttackElementalScale = 0.6f;
+
         private Entity_Stats _stats; // 攻击力改由属性提供（含力量/暴击/元素）
 
         // 新增：记录上一次攻击的帧数
@@ -47,7 +50,7 @@ namespace Game.Core
             if (_stats != null)
             {
                 physicalDamage = _stats.GetPhysicalDamage(out _);
-                elementalDamage = _stats.GetElementalDamage(out element);
+                elementalDamage = _stats.GetElementalDamage(out element, BasicAttackElementalScale);
             }
 
             var detectedColliders = GetDetectedCollider();
