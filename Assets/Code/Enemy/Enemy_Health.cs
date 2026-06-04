@@ -15,9 +15,9 @@ namespace Game.Enemy
             _enemy = GetComponent<Enemy>();
         }
 
-        public override void TakeDamage(float damage, Transform damageDealer)
+        public override void TakeDamage(float physicalDamage, float elementalDamage, ElementType element, Transform damageDealer)
         {
-            base.TakeDamage(damage, damageDealer);
+            base.TakeDamage(physicalDamage, elementalDamage, element, damageDealer);
             if (isDead)
                 return;
             if (damageDealer.CompareTag("Player"))

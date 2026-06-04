@@ -11,6 +11,7 @@ namespace Game.Core
 
         private Entity_VFX entity_VFX;
         private Entity _entity;
+        private Entity_Stats _stats; // 受击端属性来源（最大生命 / 闪避 / 护甲 / 抗性），可空
         private Slider healthBar; // 子物体上的世界空间血条（uGUI Slider），可为空
 
         [Header("Death Settings")]
@@ -31,21 +32,36 @@ namespace Game.Core
         {
             entity_VFX = GetComponent<Entity_VFX>();
             _entity = GetComponent<Entity>();
+            _stats = GetComponent<Entity_Stats>();
             healthBar = GetComponentInChildren<Slider>();
+            // 最大生命改由属性提供（含体力反哺）；无属性实体回退到序列化的 maxHealth
+            if (_stats != null) maxHealth = _stats.GetMaxHealth();
             health = maxHealth;
             UpdateHealthBar();
         }
 
-        public virtual void TakeDamage(float damage,Transform damageDealer)
+        public virtual void TakeDamage(float physicalDamage, float elementalDamage, ElementType element, Transform damageDealer)
         {
             if (isDead) return;
-            float duration = CalculateDuration(damage);
-            Vector2 knockbackDir = CalculateKnockback(damage, damageDealer);
+
+            // 闪避判定：躲开则不受伤、不击退
+            if (_stats != null && Random.value < _stats.GetEvasion())
+            {
+                // TODO(Phase D)：Miss 飘字 / 闪避表现
+                return;
+            }
+
+            // 护甲削减物理伤害；元素抗性留待 Phase B，这里先把元素伤害原样计入
+            float armorMitigation = _stats != null ? _stats.GetArmorMitigation() : 0f;
+            float finalDamage = physicalDamage * (1f - armorMitigation) + elementalDamage;
+
+            float duration = CalculateDuration(finalDamage);
+            Vector2 knockbackDir = CalculateKnockback(finalDamage, damageDealer);
             entity_VFX?.PlayeDamageVFX();
 
 
             _entity?.ReciveKnockback(knockbackDir, duration);
-            ReduceHealth(damage);
+            ReduceHealth(finalDamage);
         }
 
         private Vector2 CalculateKnockback(float damage,Transform damageDealer)

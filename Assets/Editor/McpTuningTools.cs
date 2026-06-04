@@ -212,6 +212,136 @@ public static class McpTuningTools
         return null;
     }
 
+    // ----------------------------- Stats setup -----------------------------
+    // §09 A 期：生成默认属性资产、给实体挂 Entity_Stats、并在编辑模式自检派生属性。
+
+    private const string StatsAssetDir = "Assets/Settings";
+    private const string PlayerStatsAssetPath = StatsAssetDir + "/DefaultStats_Player.asset";
+    private const string SkeletonStatsAssetPath = StatsAssetDir + "/DefaultStats_Skeleton.asset";
+
+    /// <summary>创建/覆盖玩家与骷髅的 DefaultStatSetupSO 资产（§09 A 期初始属性）。</summary>
+    [MenuItem("Tools/MCP Tuning/Build Default Stat Assets")]
+    public static void BuildDefaultStatAssets()
+    {
+        EnsureFolder(StatsAssetDir);
+
+        // 玩家：基础攻 15，暴击 10%/175%，无护甲无闪避（自检数值可预期）
+        var player = LoadOrCreate<DefaultStatSetupSO>(PlayerStatsAssetPath);
+        player.strength = 0; player.agility = 0; player.intelligence = 0; player.vitality = 0;
+        player.damage = 15; player.critChance = 10; player.critPower = 175; player.attackSpeed = 1;
+        player.fireDamage = 0; player.iceDamage = 0; player.lightningDamage = 0;
+        player.maxHealth = 100; player.healthRegen = 1; player.armor = 0; player.evasion = 0;
+        player.fireResistance = 0; player.iceResistance = 0; player.lightningResistance = 0;
+        EditorUtility.SetDirty(player);
+
+        // 骷髅：攻 10，护甲 20（玩家命中约减 16.7%），闪避 5%（偶尔躲开）
+        var skel = LoadOrCreate<DefaultStatSetupSO>(SkeletonStatsAssetPath);
+        skel.strength = 0; skel.agility = 0; skel.intelligence = 0; skel.vitality = 0;
+        skel.damage = 10; skel.critChance = 0; skel.critPower = 150; skel.attackSpeed = 1;
+        skel.fireDamage = 0; skel.iceDamage = 0; skel.lightningDamage = 0;
+        skel.maxHealth = 100; skel.healthRegen = 0; skel.armor = 20; skel.evasion = 5;
+        skel.fireResistance = 0; skel.iceResistance = 0; skel.lightningResistance = 0;
+        EditorUtility.SetDirty(skel);
+
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[MCP] DefaultStatSetupSO 资产已生成：\n  {PlayerStatsAssetPath}\n  {SkeletonStatsAssetPath}");
+    }
+
+    /// <summary>给场景里所有带 Entity_Health 的实体挂 Entity_Stats，并指派对应默认属性资产（按 "Player" 标签区分玩家/敌人）。</summary>
+    [MenuItem("Tools/MCP Tuning/Attach Entity Stats (all entities)")]
+    public static void AttachEntityStatsAll()
+    {
+        var playerAsset = AssetDatabase.LoadAssetAtPath<DefaultStatSetupSO>(PlayerStatsAssetPath);
+        var skelAsset = AssetDatabase.LoadAssetAtPath<DefaultStatSetupSO>(SkeletonStatsAssetPath);
+        if (playerAsset == null || skelAsset == null)
+        {
+            Debug.LogError("[MCP] 缺少默认属性资产，请先运行 'Build Default Stat Assets'。");
+            return;
+        }
+
+        var healths = Object.FindObjectsByType<Entity_Health>(FindObjectsSortMode.None);
+        if (healths.Length == 0)
+        {
+            Debug.LogError("[MCP] 场景中没有 Entity_Health 实体。");
+            return;
+        }
+
+        int count = 0;
+        foreach (var h in healths)
+        {
+            var go = h.gameObject;
+            var stats = go.GetComponent<Entity_Stats>();
+            if (stats == null) stats = go.AddComponent<Entity_Stats>();
+
+            var asset = go.CompareTag("Player") ? playerAsset : skelAsset;
+
+            // 指派私有序列化字段 defaultStatSetup
+            var so = new SerializedObject(stats);
+            so.FindProperty("defaultStatSetup").objectReferenceValue = asset;
+            so.ApplyModifiedProperties();
+
+            // 编辑期预烘焙基础值到组件（运行时 Awake 会再幂等应用一次）
+            asset.ApplyTo(stats);
+            EditorUtility.SetDirty(stats);
+            count++;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(healths[0].gameObject.scene);
+        Debug.Log($"[MCP] 已为 {count} 个实体挂载并配置 Entity_Stats。");
+    }
+
+    /// <summary>不进 Play，在编辑模式打印每个 Entity_Stats 的派生属性（验证公式）。</summary>
+    [MenuItem("Tools/MCP Tuning/Stat Self-Test")]
+    public static void StatSelfTest()
+    {
+        var all = Object.FindObjectsByType<Entity_Stats>(FindObjectsSortMode.None);
+        if (all.Length == 0)
+        {
+            Debug.LogWarning("[MCP] 场景中没有 Entity_Stats，请先运行 'Attach Entity Stats (all entities)'。");
+            return;
+        }
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"[MCP] Stat Self-Test —— {all.Length} 个实体：");
+        foreach (var s in all)
+        {
+            float min = float.MaxValue, max = float.MinValue;
+            int crits = 0;
+            const int samples = 12;
+            for (int i = 0; i < samples; i++)
+            {
+                float d = s.GetPhysicalDamage(out bool c);
+                if (c) crits++;
+                if (d < min) min = d;
+                if (d > max) max = d;
+            }
+            sb.AppendLine(
+                $"  · {s.name}: MaxHP={s.GetMaxHealth():0.#}  " +
+                $"物理[{min:0.#}~{max:0.#}] 暴击{crits}/{samples}  " +
+                $"护甲减免={s.GetArmorMitigation() * 100f:0.#}%  闪避={s.GetEvasion() * 100f:0.#}%");
+        }
+        Debug.Log(sb.ToString());
+    }
+
+    private static void EnsureFolder(string folder)
+    {
+        if (AssetDatabase.IsValidFolder(folder)) return;
+        string parent = Path.GetDirectoryName(folder).Replace('\\', '/');
+        string leaf = Path.GetFileName(folder);
+        if (!AssetDatabase.IsValidFolder(parent)) EnsureFolder(parent);
+        AssetDatabase.CreateFolder(parent, leaf);
+    }
+
+    private static T LoadOrCreate<T>(string path) where T : ScriptableObject
+    {
+        var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+        if (asset == null)
+        {
+            asset = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(asset, path);
+        }
+        return asset;
+    }
+
     // --------------------------- Animator dumps ----------------------------
 
     [MenuItem("Tools/MCP Tuning/Dump Animator (Player)")]

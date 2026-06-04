@@ -18,7 +18,8 @@ namespace Game
 
         [Header("open details")]
         [SerializeField] private Vector2 knockback;
-        public void TakeDamage(float damage, Transform damageDealer)
+        // 箱子无血量：忽略物理/元素伤害数值，仅播放开箱表现与击退
+        public void TakeDamage(float physicalDamage, float elementalDamage, ElementType element, Transform damageDealer)
         {
             if (vfx != null) vfx.PlayeDamageVFX();
             if (anim != null) anim.SetBool(AnimParam.Open, true);

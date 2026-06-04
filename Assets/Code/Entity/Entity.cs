@@ -14,6 +14,8 @@ namespace Game.Core
         // --- 新增：持有核心组件的引用 ---
         public Rigidbody2D Rb { get; private set; }
         public Animator animator { get; private set; }
+        // 战斗属性集合（可空：箱子等非战斗实体没有此组件）
+        public Entity_Stats Stats { get; private set; }
         #endregion
 
         private Coroutine _knockbackCo;
@@ -24,6 +26,7 @@ namespace Game.Core
             // --- 新增：获取核心组件 ---
             Rb = GetComponent<Rigidbody2D>();
             animator = GetComponentInChildren<Animator>();
+            Stats = GetComponent<Entity_Stats>();
 
             // 初始化状态机
             stateMachine = new StateMachine();

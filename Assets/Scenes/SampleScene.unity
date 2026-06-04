@@ -1438,6 +1438,7 @@ GameObject:
   - component: {fileID: 857166031}
   - component: {fileID: 857166032}
   - component: {fileID: 857166033}
+  - component: {fileID: 857166034}
   m_Layer: 8
   m_Name: Enemy_Skeleton
   m_TagString: Untagged
@@ -1617,6 +1618,55 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _onDamageVfxDuration: 0.2
   _onDamageMaterial: {fileID: 2100000, guid: a91504be7eb6dbe4ba16c58a156d3ede, type: 2}
+--- !u!114 &857166034
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 857166025}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a122685809edeb469e45d4513a1d12e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  defaultStatSetup: {fileID: 11400000, guid: 47d776c5982e0a54087f0514d386b221, type: 2}
+  strength:
+    baseValue: 0
+  agility:
+    baseValue: 0
+  intelligence:
+    baseValue: 0
+  vitality:
+    baseValue: 0
+  damage:
+    baseValue: 10
+  critChance:
+    baseValue: 0
+  critPower:
+    baseValue: 150
+  attackSpeed:
+    baseValue: 1
+  fireDamage:
+    baseValue: 0
+  iceDamage:
+    baseValue: 0
+  lightningDamage:
+    baseValue: 0
+  maxHealth:
+    baseValue: 100
+  healthRegen:
+    baseValue: 0
+  armor:
+    baseValue: 20
+  evasion:
+    baseValue: 5
+  fireResistance:
+    baseValue: 0
+  iceResistance:
+    baseValue: 0
+  lightningResistance:
+    baseValue: 0
 --- !u!1 &909427659
 GameObject:
   m_ObjectHideFlags: 0
@@ -11831,6 +11881,7 @@ GameObject:
   - component: {fileID: 1563372631}
   - component: {fileID: 1563372632}
   - component: {fileID: 1563372633}
+  - component: {fileID: 1563372634}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -12009,6 +12060,55 @@ MonoBehaviour:
   _targetCheckRadius: 1
   damage: 10
   counterDuration: 0.2
+--- !u!114 &1563372634
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1563372621}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a122685809edeb469e45d4513a1d12e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  defaultStatSetup: {fileID: 11400000, guid: 50d141b3dcd63384bb098ac6d53db801, type: 2}
+  strength:
+    baseValue: 0
+  agility:
+    baseValue: 0
+  intelligence:
+    baseValue: 0
+  vitality:
+    baseValue: 0
+  damage:
+    baseValue: 15
+  critChance:
+    baseValue: 10
+  critPower:
+    baseValue: 175
+  attackSpeed:
+    baseValue: 1
+  fireDamage:
+    baseValue: 0
+  iceDamage:
+    baseValue: 0
+  lightningDamage:
+    baseValue: 0
+  maxHealth:
+    baseValue: 100
+  healthRegen:
+    baseValue: 1
+  armor:
+    baseValue: 0
+  evasion:
+    baseValue: 0
+  fireResistance:
+    baseValue: 0
+  iceResistance:
+    baseValue: 0
+  lightningResistance:
+    baseValue: 0
 --- !u!1 &1585541404
 GameObject:
   m_ObjectHideFlags: 0

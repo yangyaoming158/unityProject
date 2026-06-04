@@ -15,21 +15,30 @@
 - [x] `HealthBar` 组件订阅 `Entity_Health` 血量变化，受击/回血时更新填充
 - [x] 接到玩家与骷髅；编辑器内确认血条已建/朝向正确（截图），扣血手感由你手动试玩验收
 
-## §09 属性系统（Stat System）  〔未开始〕  ★重构 Entity_Health/Entity_Combat★
-- [ ] 09.1 `Stat` 类（baseValue + 修饰器列表 + 脏标缓存 GetValue）
-- [ ] 09.2 属性分组（Major/Offense/Defense/Resources）+ `StatType` 枚举
-- [ ] 09.3 命中/闪避（chance 逻辑、Evasion）
-- [ ] 09.4 物理伤害 + 暴击（critChance/critPower）
-- [ ] 09.5 护甲减伤 + 护甲穿透
-- [ ] 09.6 元素伤害
-- [ ] 09.7 元素类型 + 元素抗性
-- [ ] 09.8 冰冻（Chilled）状态：减速 + 降护甲
+## §09 属性系统（Stat System）  〔A 期完成 2026-06-04 · 进行中〕  ★重构 Entity_Health/Entity_Combat★
+> 分 4 期各一 commit：**A 物理地基** / B 元素 / C 异常状态 / D 收尾。
+
+**A 期 — 物理战斗地基**
+- [x] 09.1 `Stat` 类（baseValue + 修饰器列表 + 脏标缓存 GetValue）
+- [x] 09.2 属性分组（Major/Offense/Defense/Resistance）+ `StatType`/`ElementType` 枚举
+- [x] 09.3 闪避（受击端 Evasion roll；独立"命中/精准"属性暂未引入）
+- [x] 09.4 物理伤害 + 暴击（critChance/critPower，含力量反哺）
+- [x] 09.5 护甲减伤（递减公式 armor/(armor+100)）；护甲穿透留待 §13 装备时引入
+- [x] 09.13 属性修饰器机制（StatModifier 按来源应用/移除；待装备/buff 接入）
+- [x] 09.14 默认属性配置（`DefaultStatSetupSO` 初始化玩家/骷髅，两份资产）
+
+**B 期 — 元素**
+- [ ] 09.6 元素伤害（攻击端取最高元素；`ElementType` / `GetElementalDamage` 已就位）
+- [ ] 09.7 元素抗性（受击端按元素削减；`GetResistance` 已就位待接入管线）
+
+**C 期 — 异常状态**
+- [ ] 09.8 冰冻（Chilled）状态：减速 + 降护甲（需 PlayerController/PhysicCore 减速钩子）
 - [ ] 09.9 灼烧（Burned）状态：持续伤害
 - [ ] 09.10 感电（Electrified）状态：触发链式电击
-- [ ] 09.11 生命回复 + 攻速
+
+**D 期 — 收尾**
+- [ ] 09.11 生命回复 + 攻速（`healthRegen`/`attackSpeed` 属性已就位待驱动）
 - [ ] 09.12 可交互增益物体（Buff GameObject）
-- [ ] 09.13 属性修饰器（StatModifier 应用/移除）
-- [ ] 09.14 默认属性配置（`DefaultStatSetupSO` 初始化玩家/骷髅）
 - [ ] 09.15 清理 + 验证：伤害走属性计算、状态效果可见、桥内验证
 
 ## §10 技能树系统与 UI  〔未开始〕
@@ -102,3 +111,4 @@
 > 每章完成后追加一行：`YYYY-MM-DD §NN 标题 — commit <短哈希>`
 
 - 2026-06-03 §08.12 血条 UI — 完成（玩家/骷髅世界空间血条，Entity_Health 驱动 Slider，UI_MiniHealthBar 适配翻转）
+- 2026-06-04 §09 A 期（物理战斗地基）— 新增 Stat/StatType/StatModifier/Entity_Stats/DefaultStatSetupSO；伤害管线重构为属性驱动（暴击/护甲/闪避），IDamagable 升级为物理+元素多参签名；玩家/骷髅已配属性资产，编辑模式自检通过
