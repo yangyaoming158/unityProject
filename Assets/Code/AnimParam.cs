@@ -35,6 +35,9 @@ namespace Game.Core
         public const string JumpAttackTrigger = "JumpAttackTrigger";
         public const string CounterAttackPerform = "CounterAttackPerform";
 
+        // 攻速：攻击状态的动画速度倍率（由攻速属性驱动，默认 1 不改变手感）
+        public const string AttackSpeedMultiplier = "attackSpeedMultiplier";
+
         // --- Blend-tree / float parameters ---
         public const string VelocityY = "VelocityY";
         public const string IdleSpeed = "IdleSpeed";

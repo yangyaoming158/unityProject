@@ -44,6 +44,7 @@ namespace Game.Player
             }
 
             animator.SetInteger(AnimParam.BasicAttackIndex, comboIndex);
+            SyncAttackSpeed(); // 攻速属性 → 攻击动画速度倍率
             ApplyAttackVelocity();
         }
 

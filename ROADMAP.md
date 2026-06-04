@@ -16,7 +16,7 @@
 - [x] `HealthBar` 组件订阅 `Entity_Health` 血量变化，受击/回血时更新填充
 - [x] 接到玩家与骷髅；编辑器内确认血条已建/朝向正确（截图），扣血手感由你手动试玩验收
 
-## §09 属性系统（Stat System）  〔A·B·C 期完成 2026-06-04 · 进行中〕  ★重构 Entity_Health/Entity_Combat★
+## §09 属性系统（Stat System）  〔完成 2026-06-04〕  ★重构 Entity_Health/Entity_Combat★
 > 分 4 期各一 commit：**A 物理地基** / B 元素 / C 异常状态 / D 收尾。
 
 **A 期 — 物理战斗地基**
@@ -41,9 +41,9 @@
 
 **D 期 — 收尾**（分 D-1 / D-2 两批）
 - [x] 09.11a 生命回复（healthRegen 每秒回血，钳制到最大生命；InvokeRepeating 驱动，IncreaseHealth 供日后药水复用）— D-1
-- [ ] 09.11b 攻速（attackSpeed 缩放攻击动画：Animator 加 `attackSpeedMultiplier` 参数 + 攻击态 Enter 写入）— D-2
-- [ ] 09.12 可交互增益物体（Buff GameObject，用 StatModifier 临时加成）— D-2
-- [ ] 09.15 清理 + 验证（伤害走属性、状态效果可见、桥内验证；演示元素清零回基线）— D-2 收尾
+- [x] 09.11b 攻速（`attackSpeedMultiplier` 参数加入 Player.controller 并递归绑定 7 个攻击状态；Player_BasicAttackState.Enter 调 SyncAttackSpeed 写入 `GetAttackSpeed()`，默认 1 不改手感）— D-2
+- [x] 09.12 可交互增益物体（`Object_Buff`/`Buff`：触碰给 Entity_Stats 加 StatModifier、计时移除；Build Demo Buff 菜单生成 +1 攻速/5s 演示物体）— D-2
+- [x] 09.15 清理 + 验证（伤害走属性管线、三种异常状态已手动验收、演示元素清零回纯物理基线、EditMode 13/13 通过）— D-2 收尾
 - [x] 09.16 ★`Game.Tests.EditMode` 测试程序集 + §09 起手测试集（13 项：Stat 加/移除修饰器·脏标缓存、护甲减免与封顶、抗性 75% 封顶、闪避 85% 封顶、元素取最高+另两半值、暴击区间、普攻缩放、体力反哺生命）；`run_tests(EditMode)` 13/13 通过，取代临时 `Stat Self-Test` 菜单 — D-1
 
 ## §10 技能树系统与 UI  〔未开始〕
@@ -121,3 +121,4 @@
 - 2026-06-04 §09 B 期（元素）— 元素伤害公式对齐教程（最高元素+另两半值+智力，普攻×0.6），受击端接入元素抗性（智力反哺，75% 上限）；元素暂无源故运行无感，编辑模式自检验证抗性公式
 - 2026-06-04 §09 C 期（异常状态）— 新增 Entity_StatusHandler（冰冻减速/灼烧 DoT/感电蓄能链击）；Entity_Combat 命中带元素施加状态；Entity_VFX 加冰火雷颜色脉冲；PlayerController/PhysicCore 加减速钩子；IDamagable.TakeDamage 改返回 bool；临时给玩家配冰伤演示。两实体已挂 Entity_StatusHandler，编辑模式编译/挂载/截图通过，运行手感待手动验收
 - 2026-06-04 §09 D-1（生命回复 + 测试）— Entity_Health 接入 healthRegen（每秒回血+IncreaseHealth）；新增 Game.Tests.EditMode 程序集与 §09 起手测试 13 项，run_tests 13/13 通过；加 Demo Element 菜单（火/冰/雷/清除），演示元素清零回纯物理基线。攻速/Buff 物体留 D-2
+- 2026-06-04 §09 D-2（攻速 + Buff 物体）— AnimParam 加 AttackSpeedMultiplier；PlayerState.SyncAttackSpeed 在攻击 Enter 写入攻速；McpTuningTools 加 Bind Attack Speed Param（递归绑定 7 个攻击状态，默认1）与 Build Demo Buff 菜单；新增 Object_Buff/Buff（StatModifier 临时加成）。**§09 整章四期 A/B/C/D 收官**，运行手感待手动验收

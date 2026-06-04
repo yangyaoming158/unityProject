@@ -28,5 +28,12 @@ namespace Game.Player
             }
         }
 
+        // 把攻速属性同步到攻击动画的速度倍率参数（attackSpeed=1 时无变化）。攻击状态 Enter 时调用。
+        protected void SyncAttackSpeed()
+        {
+            float atkSpeed = player.Stats != null ? player.Stats.GetAttackSpeed() : 1f;
+            animator.SetFloat(AnimParam.AttackSpeedMultiplier, atkSpeed);
+        }
+
     }
 }

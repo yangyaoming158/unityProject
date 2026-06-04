@@ -378,6 +378,98 @@ public static class McpTuningTools
         Debug.Log($"[MCP] 玩家演示元素已设为 {element}（对应元素伤害=8，其余清零）。");
     }
 
+    // §09 D-2：把 attackSpeedMultiplier 参数加到 Player.controller 并递归绑定到所有"attack"状态的速度倍率。
+    // 默认值 1 → 不改变现有动画速度；攻速属性 >1 时（如 Buff 提速）攻击动画随之加快。
+    [MenuItem("Tools/MCP Tuning/Bind Attack Speed Param (Player)")]
+    public static void BindAttackSpeedParam()
+    {
+        const string path = "Assets/animations/Player.controller";
+        const string paramName = "attackSpeedMultiplier";
+
+        var ac = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(path);
+        if (ac == null) { Debug.LogError($"[MCP] 未找到 {path}"); return; }
+
+        bool hasParam = false;
+        foreach (var p in ac.parameters) if (p.name == paramName) { hasParam = true; break; }
+        if (!hasParam)
+            ac.AddParameter(new AnimatorControllerParameter
+            {
+                name = paramName,
+                type = AnimatorControllerParameterType.Float,
+                defaultFloat = 1f
+            });
+
+        int bound = 0;
+        foreach (var layer in ac.layers)
+            bound += BindSpeedParamRecursive(layer.stateMachine, paramName);
+
+        EditorUtility.SetDirty(ac);
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[MCP] Player.controller 已加 {paramName}(默认1) 并绑定到 {bound} 个攻击状态的速度倍率。");
+    }
+
+    private static int BindSpeedParamRecursive(AnimatorStateMachine sm, string paramName)
+    {
+        int count = 0;
+        foreach (var cs in sm.states)
+        {
+            if (cs.state.name.ToLower().Contains("attack"))
+            {
+                cs.state.speedParameterActive = true;
+                cs.state.speedParameter = paramName;
+                count++;
+            }
+        }
+        foreach (var child in sm.stateMachines)
+            count += BindSpeedParamRecursive(child.stateMachine, paramName);
+        return count;
+    }
+
+    // §09 D-2：在玩家右侧生成一个可触碰的演示 Buff（+1 攻速/5 秒），实战演示 StatModifier。
+    [MenuItem("Tools/MCP Tuning/Build Demo Buff (attack speed)")]
+    public static void BuildDemoBuff()
+    {
+        GameObject player = null;
+        foreach (var es in Object.FindObjectsByType<Entity_Stats>(FindObjectsSortMode.None))
+            if (es.CompareTag("Player")) { player = es.gameObject; break; }
+
+        Vector3 pos = player != null ? player.transform.position + new Vector3(3f, 0.5f, 0f) : Vector3.zero;
+
+        var old = GameObject.Find("Buff_AttackSpeed");
+        if (old != null) Object.DestroyImmediate(old);
+
+        var go = new GameObject("Buff_AttackSpeed", typeof(SpriteRenderer), typeof(BoxCollider2D), typeof(Game.Object_Buff));
+        Undo.RegisterCreatedObjectUndo(go, "Build Demo Buff");
+        go.transform.position = pos;
+        go.transform.localScale = Vector3.one * 0.8f;
+
+        var sr = go.GetComponent<SpriteRenderer>();
+        Sprite s = FindSprite("weapon_icon");
+        if (s == null) s = FindSprite("health_bar");
+        sr.sprite = s;
+        sr.color = new Color(.4f, .8f, 1f, 1f); // 蓝色提示
+        sr.sortingOrder = 10;
+
+        var col = go.GetComponent<BoxCollider2D>();
+        col.isTrigger = true;
+        col.size = new Vector2(1.4f, 1.4f);
+
+        var buff = go.GetComponent<Game.Object_Buff>();
+        var so = new SerializedObject(buff);
+        so.FindProperty("buffName").stringValue = "demo_attackspeed";
+        so.FindProperty("buffDuration").floatValue = 5f;
+        var arr = so.FindProperty("buffs");
+        arr.arraySize = 1;
+        var e0 = arr.GetArrayElementAtIndex(0);
+        e0.FindPropertyRelative("type").enumValueIndex = (int)StatType.AttackSpeed;
+        e0.FindPropertyRelative("value").floatValue = 1f; // 攻速 1 → 2（双倍）
+        so.ApplyModifiedProperties();
+
+        EditorUtility.SetDirty(go);
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(go.scene);
+        Debug.Log($"[MCP] 已在玩家右侧 {pos} 创建 Buff_AttackSpeed(+1 攻速/5s)。sprite={(s != null)}");
+    }
+
     private static void EnsureFolder(string folder)
     {
         if (AssetDatabase.IsValidFolder(folder)) return;
