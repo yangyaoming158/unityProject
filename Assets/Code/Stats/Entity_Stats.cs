@@ -8,6 +8,12 @@ namespace Game.Core
     /// 攻击与受击管线只读这些方法，不直接碰裸 Stat。基础值由 <see cref="DefaultStatSetupSO"/> 在 Awake 注入。
     /// 对齐教程 Entity_Stats，但套用本项目"SO 数值 + 组件拆分"的范式。
     /// </summary>
+    /// <remarks>
+    /// [DefaultExecutionOrder(-100)]：属性是其它组件的数据依赖，必须最先初始化。
+    /// 否则若 Entity_Health.Awake 早于本组件 Awake 执行，会在 SO 注入前读到 maxHealth 的
+    /// 内联默认值（100），导致设了 SO 的最大生命也不生效（血量被锁死）。
+    /// </remarks>
+    [DefaultExecutionOrder(-100)]
     public class Entity_Stats : MonoBehaviour
     {
         [Tooltip("默认属性预设：Awake 时把基础值注入下面各 Stat（玩家/骷髅各一份资产）")]

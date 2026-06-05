@@ -219,24 +219,39 @@ public static class McpTuningTools
     private const string PlayerStatsAssetPath = StatsAssetDir + "/DefaultStats_Player.asset";
     private const string SkeletonStatsAssetPath = StatsAssetDir + "/DefaultStats_Skeleton.asset";
 
-    /// <summary>创建/覆盖玩家与骷髅的 DefaultStatSetupSO 资产（§09 A 期初始属性）。</summary>
+    /// <summary>
+    /// 仅为【缺失】的 DefaultStatSetupSO 资产写入默认值（§09 A 期初始属性）。
+    /// 非破坏式：已存在的资产保留你的手动数值——这才是手动调数值的单一入口，别怕被这个菜单清空。
+    /// 想把某个资产重置回默认：删掉它再跑本菜单。
+    /// </summary>
     [MenuItem("Tools/MCP Tuning/Build Default Stat Assets")]
     public static void BuildDefaultStatAssets()
     {
         EnsureFolder(StatsAssetDir);
+        bool madePlayer = SeedPlayerStatsIfMissing();
+        bool madeSkel = SeedSkeletonStatsIfMissing();
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[MCP] DefaultStatSetupSO：玩家 {(madePlayer ? "已新建默认值" : "已存在·保留手动数值")}；骷髅 {(madeSkel ? "已新建默认值" : "已存在·保留手动数值")}。");
+    }
 
-        // 玩家：基础攻 15，暴击 10%/175%，无护甲无闪避（自检数值可预期）
+    // 玩家：基础攻 15，暴击 10%/175%，无护甲无闪避（自检数值可预期）；元素基线全 0（元素来源 = 拾取 buff）
+    private static bool SeedPlayerStatsIfMissing()
+    {
+        if (AssetDatabase.LoadAssetAtPath<DefaultStatSetupSO>(PlayerStatsAssetPath) != null) return false;
         var player = LoadOrCreate<DefaultStatSetupSO>(PlayerStatsAssetPath);
         player.strength = 0; player.agility = 0; player.intelligence = 0; player.vitality = 0;
         player.damage = 15; player.critChance = 10; player.critPower = 175; player.attackSpeed = 1;
-        // 【临时演示】给玩家配 8 点冰伤 → 普攻附带元素、冰冻骷髅（减速+变蓝）。
-        // §13 装备阶段由武器接管元素后，此处清零。改 fire/lightning 可换演示灼烧/感电。
-        player.fireDamage = 0; player.iceDamage = 8; player.lightningDamage = 0;
+        player.fireDamage = 0; player.iceDamage = 0; player.lightningDamage = 0;
         player.maxHealth = 100; player.healthRegen = 1; player.armor = 0; player.evasion = 0;
         player.fireResistance = 0; player.iceResistance = 0; player.lightningResistance = 0;
         EditorUtility.SetDirty(player);
+        return true;
+    }
 
-        // 骷髅：攻 10，护甲 20（玩家命中约减 16.7%），闪避 5%（偶尔躲开）
+    // 骷髅：攻 10，护甲 20（玩家命中约减 16.7%），闪避 5%（偶尔躲开）
+    private static bool SeedSkeletonStatsIfMissing()
+    {
+        if (AssetDatabase.LoadAssetAtPath<DefaultStatSetupSO>(SkeletonStatsAssetPath) != null) return false;
         var skel = LoadOrCreate<DefaultStatSetupSO>(SkeletonStatsAssetPath);
         skel.strength = 0; skel.agility = 0; skel.intelligence = 0; skel.vitality = 0;
         skel.damage = 10; skel.critChance = 0; skel.critPower = 150; skel.attackSpeed = 1;
@@ -244,9 +259,7 @@ public static class McpTuningTools
         skel.maxHealth = 100; skel.healthRegen = 0; skel.armor = 20; skel.evasion = 5;
         skel.fireResistance = 0; skel.iceResistance = 0; skel.lightningResistance = 0;
         EditorUtility.SetDirty(skel);
-
-        AssetDatabase.SaveAssets();
-        Debug.Log($"[MCP] DefaultStatSetupSO 资产已生成：\n  {PlayerStatsAssetPath}\n  {SkeletonStatsAssetPath}");
+        return true;
     }
 
     /// <summary>给场景里所有带 Entity_Health 的实体挂 Entity_Stats，并指派对应默认属性资产（按 "Player" 标签区分玩家/敌人）。</summary>
@@ -468,6 +481,116 @@ public static class McpTuningTools
         EditorUtility.SetDirty(go);
         UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(go.scene);
         Debug.Log($"[MCP] 已在玩家右侧 {pos} 创建 Buff_AttackSpeed(+1 攻速/5s)。sprite={(s != null)}");
+    }
+
+    // --------------------------- VFX：落雷（感电链击） ---------------------------
+    // 把导入的落雷序列帧（Assets/Resources/VFX/LightingStrike.png，已切 14 帧）打包成
+    // 一次性 VFX 预制体，并自动接到场景里所有 Entity_StatusHandler 的 _lightningStrikeVfx。
+
+    private const string LightningStrikeTexPath = "Assets/Resources/VFX/LightingStrike.png";
+    private const string VfxPrefabDir = "Assets/Prefabs/VFX";
+    private const string LightningStrikePrefabPath = VfxPrefabDir + "/VFX_LightningStrike.prefab";
+
+    [MenuItem("Tools/MCP Tuning/Build Lightning Strike VFX")]
+    public static void BuildLightningStrikeVfx()
+    {
+        // 1. 取图集全部子精灵，按横向位置（rect.x）排成播放帧序（避免字符串排序把 _10 排到 _1 后）
+        var frames = new System.Collections.Generic.List<Sprite>();
+        foreach (var a in AssetDatabase.LoadAllAssetsAtPath(LightningStrikeTexPath))
+            if (a is Sprite sp) frames.Add(sp);
+        if (frames.Count == 0)
+        {
+            Debug.LogError($"[MCP] 落雷图集无子精灵：{LightningStrikeTexPath}（确认已 Refresh、且 Sprite Mode 为 Multiple）");
+            return;
+        }
+        frames.Sort((x, y) => x.rect.x.CompareTo(y.rect.x));
+
+        // 2. 组装 GameObject：SpriteRenderer + 一次性序列帧播放器
+        var go = new GameObject("VFX_LightningStrike", typeof(SpriteRenderer), typeof(VFX_SpriteSheetPlayer));
+        var sr = go.GetComponent<SpriteRenderer>();
+        sr.sprite = frames[0];
+        sr.sortingOrder = 50; // 盖在角色之上
+        go.GetComponent<VFX_SpriteSheetPlayer>().SetFrames(frames.ToArray());
+
+        // 3. 存成预制体
+        EnsureFolder(VfxPrefabDir);
+        var prefab = PrefabUtility.SaveAsPrefabAsset(go, LightningStrikePrefabPath);
+        Object.DestroyImmediate(go);
+
+        // 4. 自动接到场景里所有挂 Entity_StatusHandler 的实体（落雷在被感电目标自身位置生成）
+        int wired = 0;
+        foreach (var h in Object.FindObjectsByType<Entity_StatusHandler>(FindObjectsSortMode.None))
+        {
+            var so = new SerializedObject(h);
+            var p = so.FindProperty("_lightningStrikeVfx");
+            if (p != null)
+            {
+                p.objectReferenceValue = prefab;
+                so.ApplyModifiedProperties();
+                EditorUtility.SetDirty(h);
+                wired++;
+            }
+        }
+        if (wired > 0) UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log($"[MCP] 落雷 VFX 预制体已生成（{frames.Count} 帧）：{LightningStrikePrefabPath}；已接线 {wired} 个 Entity_StatusHandler。");
+    }
+
+    // --------------------------- 元素拾取 buff（火/冰/雷） ---------------------------
+    // 仿 Build Demo Buff：把三个元素做成可拾取 Object_Buff（复用药水精灵 + 染色区分）。
+    // 拾取后给玩家 Entity_Stats 加元素伤害修饰器 → 普攻附带元素 → 命中触发 灼烧/冰冻/感电。
+
+    [MenuItem("Tools/MCP Tuning/Build Elemental Buffs")]
+    public static void BuildElementalBuffs()
+    {
+        GameObject player = null;
+        foreach (var es in Object.FindObjectsByType<Entity_Stats>(FindObjectsSortMode.None))
+            if (es.CompareTag("Player")) { player = es.gameObject; break; }
+        Vector3 basePos = player != null ? player.transform.position + new Vector3(2f, 0.5f, 0f) : Vector3.zero;
+
+        SpawnElementalBuff("Buff_Fire", "potion_1", new Color(1f, .35f, .2f), StatType.FireDamage, basePos);
+        SpawnElementalBuff("Buff_Ice", "potion_2", new Color(.4f, .8f, 1f), StatType.IceDamage, basePos + new Vector3(1.2f, 0f, 0f));
+        SpawnElementalBuff("Buff_Lightning", "potion_3", new Color(1f, .9f, .2f), StatType.LightningDamage, basePos + new Vector3(2.4f, 0f, 0f));
+
+        // 元素来源 = 拾取的 buff：把玩家元素基线清零（复用现成逻辑）
+        SetPlayerDemoElement(ElementType.None);
+
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] 已生成 火/冰/雷 三个元素拾取 buff（各 +8 元素伤害 / 8s），并清零玩家元素基线。");
+    }
+
+    private static void SpawnElementalBuff(string name, string spriteName, Color tint, StatType type, Vector3 pos)
+    {
+        var old = GameObject.Find(name);
+        if (old != null) Object.DestroyImmediate(old);
+
+        var go = new GameObject(name, typeof(SpriteRenderer), typeof(BoxCollider2D), typeof(Game.Object_Buff));
+        Undo.RegisterCreatedObjectUndo(go, "Build Elemental Buff");
+        go.transform.position = pos;
+        go.transform.localScale = Vector3.one;
+
+        var sr = go.GetComponent<SpriteRenderer>();
+        Sprite s = FindSprite(spriteName);
+        if (s == null) s = FindSprite("potion_1");
+        sr.sprite = s;
+        sr.color = tint;          // 染色保证区分（不依赖药水本身颜色）
+        sr.sortingOrder = 10;
+
+        var col = go.GetComponent<BoxCollider2D>();
+        col.isTrigger = true;
+        col.size = new Vector2(1.2f, 1.2f);
+
+        var buff = go.GetComponent<Game.Object_Buff>();
+        var so = new SerializedObject(buff);
+        so.FindProperty("buffName").stringValue = name;
+        so.FindProperty("buffDuration").floatValue = 8f;
+        var arr = so.FindProperty("buffs");
+        arr.arraySize = 1;
+        var e0 = arr.GetArrayElementAtIndex(0);
+        e0.FindPropertyRelative("type").enumValueIndex = (int)type;
+        e0.FindPropertyRelative("value").floatValue = 8f;
+        so.ApplyModifiedProperties();
+
+        EditorUtility.SetDirty(go);
     }
 
     private static void EnsureFolder(string folder)

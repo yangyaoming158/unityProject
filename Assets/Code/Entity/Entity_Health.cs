@@ -6,7 +6,10 @@ namespace Game.Core
     public class Entity_Health : MonoBehaviour,IDamagable
     {
         [SerializeField] protected bool isDead;
+        [Tooltip("兜底最大生命：仅当本实体【没有】Entity_Stats 时生效。挂了 Entity_Stats（玩家/敌人）时，" +
+                 "最大生命由其 DefaultStatSetupSO 的 maxHealth 决定，改这个字段无效——请去 SO 调。")]
         [SerializeField] protected float maxHealth = 100;
+        private const float FallbackMaxHealthDefault = 100f; // 上面 maxHealth 的内联默认；用于"字段被忽略"防呆判断
         protected float health;
 
         private Entity_VFX entity_VFX;
@@ -38,8 +41,15 @@ namespace Game.Core
             _entity = GetComponent<Entity>();
             _stats = GetComponent<Entity_Stats>();
             healthBar = GetComponentInChildren<Slider>();
-            // 最大生命改由属性提供（含体力反哺）；无属性实体回退到序列化的 maxHealth
-            if (_stats != null) maxHealth = _stats.GetMaxHealth();
+            // 最大生命改由属性提供（含体力反哺）；无属性实体才回退到序列化的 maxHealth 字段。
+            if (_stats != null)
+            {
+                // 防呆：有 Entity_Stats 时本字段无效。若被改过（≠默认值）却期望生效，给出明确提示。
+                if (!Mathf.Approximately(maxHealth, FallbackMaxHealthDefault))
+                    Debug.LogWarning($"[{name}] Entity_Health.maxHealth({maxHealth}) 被忽略：有 Entity_Stats 时" +
+                                     $"最大生命由 DefaultStatSetupSO 决定，请改 SO 的 maxHealth。", this);
+                maxHealth = _stats.GetMaxHealth();
+            }
             health = maxHealth;
             UpdateHealthBar();
 
