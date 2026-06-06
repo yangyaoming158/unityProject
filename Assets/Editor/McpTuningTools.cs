@@ -1181,6 +1181,37 @@ public static class McpTuningTools
         if (t != null) { t.fontSize = fontSize; t.fontStyle = style; t.alignment = align; }
     }
 
+    // §10 C3：面板顶部加"剩余技能点"标签并接到 UI_SkillTree.pointsText。
+    [MenuItem("Tools/MCP Tuning/Build Skill Points Label")]
+    public static void BuildSkillPointsLabel()
+    {
+        var canvasGO = GameObject.Find("UI_Canvas");
+        var tree = canvasGO != null ? canvasGO.GetComponentInChildren<UI_SkillTree>(true) : null;
+        if (tree == null) { Debug.LogError("[MCP] 无 UI_SkillTree，先跑脚手架"); return; }
+        var panel = tree.GetComponent<RectTransform>();
+
+        var found = panel.Find("SkillPointsLabel") as RectTransform;
+        var rt = found != null ? found : NewUIChild("SkillPointsLabel", panel);
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 1f); // 顶部居中
+        rt.anchoredPosition = new Vector2(0, -40);
+        rt.sizeDelta = new Vector2(600, 60);
+        var t = rt.GetComponent<TextMeshProUGUI>();
+        if (t == null) t = rt.gameObject.AddComponent<TextMeshProUGUI>();
+        t.fontSize = 32;
+        t.fontStyle = FontStyles.Bold;
+        t.color = new Color(1f, 0.9f, 0.4f);
+        t.alignment = TextAlignmentOptions.Center;
+        t.raycastTarget = false;
+        t.text = "Skill Points: " + tree.SkillPoints;
+
+        var so = new SerializedObject(tree);
+        so.FindProperty("pointsText").objectReferenceValue = t;
+        so.ApplyModifiedProperties();
+
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] 技能点标签已建并接线（面板顶部居中）。");
+    }
+
     private static void EnsureFolder(string folder)
     {
         if (AssetDatabase.IsValidFolder(folder)) return;

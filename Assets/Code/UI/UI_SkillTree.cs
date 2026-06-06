@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 
 namespace Game.UI
@@ -9,13 +10,23 @@ namespace Game.UI
     {
         [SerializeField] private int skillPoints = 10;                 // §10 手填测试用；真实获取（升级/经验）留 §15
         [SerializeField] private UI_TreeConnectHandler[] parentNodes;  // 根节点（连线递归起点）
+        [SerializeField] private TextMeshProUGUI pointsText;           // 剩余技能点显示（可空）
 
-        private void Start() => UpdateAllConnections();
+        private void Start()
+        {
+            UpdateAllConnections();
+            RefreshPointsText();
+        }
 
         public bool EnoughSkillPoints(int cost) => skillPoints >= cost;
-        public void RemoveSkillPoints(int cost) => skillPoints -= cost;
-        public void AddSkillPoints(int points) => skillPoints += points;
+        public void RemoveSkillPoints(int cost) { skillPoints -= cost; RefreshPointsText(); }
+        public void AddSkillPoints(int points) { skillPoints += points; RefreshPointsText(); }
         public int SkillPoints => skillPoints;
+
+        private void RefreshPointsText()
+        {
+            if (pointsText != null) pointsText.text = $"Skill Points: {skillPoints}";
+        }
 
         [ContextMenu("Reset Skill Tree")]
         public void RefundAllSkills()

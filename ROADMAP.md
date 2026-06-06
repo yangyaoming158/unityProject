@@ -46,15 +46,16 @@
 - [x] 09.15 清理 + 验证（伤害走属性管线、三种异常状态已手动验收、演示元素清零回纯物理基线、EditMode 13/13 通过）— D-2 收尾
 - [x] 09.16 ★`Game.Tests.EditMode` 测试程序集 + §09 起手测试集（13 项：Stat 加/移除修饰器·脏标缓存、护甲减免与封顶、抗性 75% 封顶、闪避 85% 封顶、元素取最高+另两半值、暴击区间、普攻缩放、体力反哺生命）；`run_tests(EditMode)` 13/13 通过，取代临时 `Stat Self-Test` 菜单 — D-1
 
-## §10 技能树系统与 UI  〔未开始〕
-- [ ] 10.1 获取素材（技能图标/字体，从章节包拷 png+meta）
-- [ ] 10.2 技能树节点 SkillTreeNode
-- [ ] 10.3 技能数据 SkillData(SO)
-- [ ] 10.4 节点 ToolTip
-- [ ] 10.5 节点连线
-- [ ] 10.6 解锁系统（前置/技能点）
-- [ ] 10.7 收尾打磨
-- [ ] 10.8 清理 + 验证
+## §10 技能树系统与 UI  〔完成 2026-06-06〕
+- [x] 10.1 获取素材（技能图标 SkillIcons 切片 + art-deco UI 框；TMP Essentials；字体用默认 LiberationSans SDF，花体 SyneMono 留作可选打磨）
+- [x] 10.2 技能树节点 `UI_TreeNode`（图标 + 解锁状态 + hover + 点击）
+- [x] 10.3 技能数据 `SkillDataSO`（5 示例资产 `Assets/Data/Skills/`）
+- [x] 10.4 节点 ToolTip（`UI_ToolTip`/`UI_SkillToolTip`，竖版 + art-deco 9-slice 边框，met/notMet/locksOut 着色）
+- [x] 10.5 节点连线（`UI_TreeConnection`/`UI_TreeConnectHandler`，`[ExecuteAlways]` 实时布线、解锁亮线）
+- [x] 10.6 解锁系统（`neededNodes` 前置 + `conflictNodes` 分支互斥 + 技能点记账；根→选一支(互斥)→该支孙）
+- [x] 10.7 收尾打磨（剩余技能点标签、hover 高亮、locked 闪烁、`K` 开关、运行时默认关闭）
+- [x] 10.8 清理 + 验证（编译 0 报错、EditMode 13/13、用户试玩 hover/解锁/分支互斥）
+  > 中央 UI 宿主 `UI_Root`（对齐教程 `UI`）；新建屏幕空间 Canvas+EventSystem；首次引入 TextMeshPro。技能**实际效果留 §11**（脚本内 `// TODO §11` + `SkillType` 占位）；技能点真实获取留 §15。分 3 commit：C1 脚手架 / C2 提示框+连线+解锁+美化 / C3 收尾。
 
 ## §11 核心技能系统  〔未开始〕
 - [ ] 11.1 SkillManager + 冷却
@@ -124,3 +125,4 @@
 - 2026-06-04 §09 D-2（攻速 + Buff 物体）— AnimParam 加 AttackSpeedMultiplier；PlayerState.SyncAttackSpeed 在攻击 Enter 写入攻速；McpTuningTools 加 Bind Attack Speed Param（递归绑定 7 个攻击状态，默认1）与 Build Demo Buff 菜单；新增 Object_Buff/Buff（StatModifier 临时加成）。**§09 整章四期 A/B/C/D 收官**，运行手感待手动验收
 - 2026-06-05 §09 补遗（元素拾取 buff + 落雷特效）— 从教程 Graphics/VFX 导入 LightingStrike.png（9 帧切片）；新增 VFX_SpriteSheetPlayer（一次性序列帧播放器，播完自毁）；McpTuningTools 加 Build Lightning Strike VFX（建预制体 VFX_LightningStrike 并自动接到 2 个 Entity_StatusHandler 的 _lightningStrikeVfx）与 Build Elemental Buffs（火/冰/雷三个 Object_Buff，复用药水精灵+染色，各 +8 元素伤害/8s）；玩家元素基线清零（元素来源改由拾取 buff 提供）。编译 0 报错、run_tests 13/13、场景已存，运行手感（拾取触发异常状态 + 落雷位置/朝向）待手动验收 — commit 764dbcc
 - 2026-06-05 Buff 分组互斥 + 落雷自适应身高 — 新增 Entity_BuffHandler（中央托管激活中的 buff：同 buffGroup 互斥替换、空组叠加；以每次施加的实例为 modifier 来源，到期精确移除）；Object_Buff 改为"定义+拾取触发器"（懒挂载 handler、加 buffGroup 字段、拾取后即销毁），修掉元素互不覆盖 + 同名来源串号 + 拾取物销毁导致修饰器泄漏三处隐患；三元素归 "Element" 组、攻速留空组并存；Entity_StatusHandler.FitLightningToTarget 让落雷按被电实体渲染高度自适应（≈1.15×）并水平居中、修正左下轴心偏移。运行手感（元素即时覆盖 + 落雷大小/位置）待手动验收
+- 2026-06-06 §10 技能树系统与 UI — `SkillDataSO` + `Game.UI.{UI_Root,UI_SkillTree,UI_TreeNode,UI_ToolTip,UI_SkillToolTip,UI_TreeConnection,UI_TreeConnectHandler}`；首次引入屏幕空间 Canvas+EventSystem+TextMeshPro；节点/连线([ExecuteAlways] 实时布线)/提示框(art-deco 9-slice 边框)/前置·分支互斥解锁/技能点显示；`K` 开关、运行时默认关闭。技能**实际效果留 §11**。编译 0 报错、run_tests 13/13、hover/解锁/互斥经用户试玩。分 3 commit：C1 `59d88a8` / C2 `35ebd9d` / C3（本次）
