@@ -3,7 +3,8 @@
     "rootNamespace": "",
     "references": [
         "Game.Runtime",
-        "UnityEngine.UI"
+        "UnityEngine.UI",
+        "Unity.TextMeshPro"
     ],
     "includePlatforms": [
         "Editor"

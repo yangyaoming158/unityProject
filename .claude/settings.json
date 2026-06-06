@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__mcp-unity__recompile_scripts",
+      "mcp__mcp-unity__execute_menu_item",
+      "mcp__mcp-unity__save_scene",
+      "mcp__mcp-unity__get_console_logs",
+      "mcp__mcp-unity__get_gameobject",
+      "mcp__mcp-unity__get_scene_info",
+      "mcp__mcp-unity__run_tests",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git log:*)",
+      "Bash(unzip:*)",
+      "Bash(ls:*)",
+      "Bash(grep:*)",
+      "Bash(find:*)",
+      "Bash(cp:*)",
+      "Bash(mkdir:*)",
+      "Bash(cat:*)"
+    ]
+  }
+}

@@ -9,6 +9,7 @@ using UnityEngine.EventSystems;
 using Game.Core;
 using Game.UI;
 using Game.Skills;
+using TMPro;
 
 /// <summary>
 /// Bridge utilities invoked by Claude through mcp-unity's `execute_menu_item`.
@@ -924,6 +925,260 @@ public static class McpTuningTools
         soNode.ApplyModifiedProperties();
 
         return node;
+    }
+
+    // --------------------------- §10 C2：技能提示框（ToolTip） ---------------------------
+    [MenuItem("Tools/MCP Tuning/Build Skill ToolTip")]
+    public static void BuildSkillToolTip()
+    {
+        var canvasGO = GameObject.Find("UI_Canvas");
+        if (canvasGO == null) { Debug.LogError("[MCP] 先运行 Build Skill Tree (Scaffold + Nodes)"); return; }
+        if (canvasGO.GetComponentInChildren<UI_SkillToolTip>(true) != null)
+        { Debug.LogWarning("[MCP] SkillToolTip 已存在，跳过"); return; }
+
+        var tip = NewUIChild("SkillToolTip", canvasGO.transform);
+        tip.anchorMin = tip.anchorMax = tip.pivot = new Vector2(0.5f, 0.5f);
+        tip.sizeDelta = new Vector2(420, 280);
+        var bg = tip.gameObject.AddComponent<Image>();
+        bg.color = new Color(0.08f, 0.08f, 0.10f, 0.96f);
+
+        var nameTmp = AddTMP(tip, "Name", 30, FontStyles.Bold, new Vector2(0, 110), new Vector2(400, 44));
+        var descTmp = AddTMP(tip, "Description", 20, FontStyles.Normal, new Vector2(0, 20), new Vector2(400, 110));
+        var reqTmp  = AddTMP(tip, "Requirements", 18, FontStyles.Normal, new Vector2(0, -95), new Vector2(400, 90));
+
+        var skillTip = tip.gameObject.AddComponent<UI_SkillToolTip>();
+        var so = new SerializedObject(skillTip);
+        so.FindProperty("skillName").objectReferenceValue = nameTmp;
+        so.FindProperty("skillDescription").objectReferenceValue = descTmp;
+        so.FindProperty("skillRequirements").objectReferenceValue = reqTmp;
+        so.ApplyModifiedProperties();
+
+        tip.SetAsLastSibling(); // 渲染在最上层
+
+        var root = canvasGO.GetComponent<UI_Root>();
+        var soRoot = new SerializedObject(root);
+        soRoot.FindProperty("skillToolTip").objectReferenceValue = skillTip;
+        soRoot.ApplyModifiedProperties();
+
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] SkillToolTip 已建并接线（编辑器内可见，运行时默认隐藏）。");
+    }
+
+    private static TextMeshProUGUI AddTMP(RectTransform parent, string name, float size, FontStyles style, Vector2 pos, Vector2 sd)
+    {
+        var rt = NewUIChild(name, parent);
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = sd;
+        var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
+        t.fontSize = size;
+        t.fontStyle = style;
+        t.color = Color.white;
+        t.alignment = TextAlignmentOptions.Top;
+        t.richText = true;
+        t.raycastTarget = false;
+        t.text = name;
+        return t;
+    }
+
+    // --------------------------- §10 C2：节点连线（树形布局） ---------------------------
+    [MenuItem("Tools/MCP Tuning/Build Tree Connections")]
+    public static void BuildTreeConnections()
+    {
+        var canvasGO = GameObject.Find("UI_Canvas");
+        if (canvasGO == null) { Debug.LogError("[MCP] 先运行脚手架"); return; }
+        var tree = canvasGO.GetComponentInChildren<UI_SkillTree>(true);
+        if (tree == null) { Debug.LogError("[MCP] 无 UI_SkillTree"); return; }
+
+        var nodes = tree.GetComponentsInChildren<UI_TreeNode>(true);
+        if (nodes.Length < 5) { Debug.LogError($"[MCP] 节点不足 5（当前 {nodes.Length}）"); return; }
+
+        // 树：0 →(1 左下, 2 右下)；1 →(3 下)；2 →(4 下)
+        LinkParent(nodes[0], new[] { (nodes[1], NodeDirectionType.DownLeft), (nodes[2], NodeDirectionType.DownRight) });
+        LinkParent(nodes[1], new[] { (nodes[3], NodeDirectionType.Down) });
+        LinkParent(nodes[2], new[] { (nodes[4], NodeDirectionType.Down) });
+
+        // 根节点位置 + 注册为 parentNodes + 布线
+        nodes[0].GetComponent<RectTransform>().anchoredPosition = new Vector2(0, 300);
+
+        var soTree = new SerializedObject(tree);
+        var p = soTree.FindProperty("parentNodes");
+        p.arraySize = 1;
+        p.GetArrayElementAtIndex(0).objectReferenceValue = nodes[0].GetComponent<UI_TreeConnectHandler>();
+        soTree.ApplyModifiedProperties();
+
+        Canvas.ForceUpdateCanvases();
+        nodes[0].GetComponent<UI_TreeConnectHandler>().UpdateAllConnections();
+
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] 连线已建并布局（根→2 子→各 1 孙）。如位置/长度需微调，可在节点 UI_TreeConnectHandler 上改 direction/length（[ExecuteAlways] 实时）。");
+    }
+
+    private static void LinkParent(UI_TreeNode parent, (UI_TreeNode child, NodeDirectionType dir)[] links)
+    {
+        var details = new UI_TreeConnectDetails[links.Length];
+        var conns = new UI_TreeConnection[links.Length];
+        for (int i = 0; i < links.Length; i++)
+        {
+            conns[i] = CreateConnection(parent.GetComponent<RectTransform>());
+            details[i] = new UI_TreeConnectDetails
+            {
+                childNode = links[i].child.GetComponent<UI_TreeConnectHandler>(),
+                direction = links[i].dir,
+                length = 180f,
+                rotation = 0f,
+            };
+        }
+        parent.GetComponent<UI_TreeConnectHandler>().Configure(details, conns);
+    }
+
+    private static UI_TreeConnection CreateConnection(RectTransform parentNode)
+    {
+        var connRT = NewUIChild("Connection", parentNode);
+        connRT.anchorMin = connRT.anchorMax = connRT.pivot = new Vector2(0.5f, 0.5f);
+        connRT.anchoredPosition = Vector2.zero; connRT.sizeDelta = Vector2.zero;
+        connRT.SetAsFirstSibling(); // 线在图标下层
+        var conn = connRT.gameObject.AddComponent<UI_TreeConnection>();
+
+        var rot = NewUIChild("RotationPoint", connRT);
+        rot.anchorMin = rot.anchorMax = rot.pivot = new Vector2(0.5f, 0.5f);
+        rot.anchoredPosition = Vector2.zero; rot.sizeDelta = Vector2.zero;
+
+        var len = NewUIChild("ConnectionLength", rot);
+        len.anchorMin = len.anchorMax = new Vector2(0.5f, 0.5f);
+        len.pivot = new Vector2(0f, 0.5f);              // 左端为枢轴，向右延伸
+        len.anchoredPosition = Vector2.zero;
+        len.sizeDelta = new Vector2(180f, 8f);
+        var lineImg = len.gameObject.AddComponent<Image>();
+        lineImg.color = new Color(0.4f, 0.4f, 0.45f, 1f);
+        lineImg.raycastTarget = false;
+
+        var cp = NewUIChild("ChildNodeConnectionPoint", len);
+        cp.anchorMin = cp.anchorMax = new Vector2(1f, 0.5f); // 线的右端
+        cp.pivot = new Vector2(0.5f, 0.5f);
+        cp.anchoredPosition = Vector2.zero; cp.sizeDelta = Vector2.zero;
+
+        conn.Configure(rot, len, cp);
+        return conn;
+    }
+
+    // --------------------------- §10：解锁规则（前置 + 分支互斥） ---------------------------
+    // 给脚手架那 5 个节点接上 neededNodes（前置）与 conflictNodes（互斥）：
+    // 根 → 选一支(左右互斥) → 该支孙节点；必须按 根→子→孙 顺序解锁。按 displayName 定位（不怕子物体被重排）。
+    [MenuItem("Tools/MCP Tuning/Wire Skill Unlock Rules")]
+    public static void WireSkillUnlockRules()
+    {
+        var tree = Object.FindFirstObjectByType<UI_SkillTree>();
+        if (tree == null) { Debug.LogError("[MCP] 无 UI_SkillTree，先跑脚手架"); return; }
+        var nodes = tree.GetComponentsInChildren<UI_TreeNode>(true);
+
+        UI_TreeNode Find(string display)
+        {
+            foreach (var n in nodes)
+                if (n.skillData != null && n.skillData.displayName == display) return n;
+            return null;
+        }
+
+        var root   = Find("Healing Wisp");    // 根
+        var left   = Find("Cleanse");         // 左子
+        var right  = Find("Quick Thinking");  // 右子
+        var leftG  = Find("Time Echo");       // 左孙
+        var rightG = Find("Timeless Attack"); // 右孙
+        if (root == null || left == null || right == null || leftG == null || rightG == null)
+        { Debug.LogError("[MCP] 缺节点，请先跑 Build Skill Tree (Scaffold + Nodes)"); return; }
+
+        var empty = new UI_TreeNode[0];
+        root.neededNodes = empty;            root.conflictNodes = empty;
+        left.neededNodes = new[] { root };   left.conflictNodes = new[] { right };  // 左支需根、与右支互斥
+        right.neededNodes = new[] { root };  right.conflictNodes = new[] { left };  // 右支需根、与左支互斥
+        leftG.neededNodes = new[] { left };  leftG.conflictNodes = empty;           // 左孙需左子
+        rightG.neededNodes = new[] { right };rightG.conflictNodes = empty;          // 右孙需右子
+
+        foreach (var n in nodes) EditorUtility.SetDirty(n);
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] 解锁规则已接：根→选一支(左右互斥)→该支孙；强制 根→子→孙 顺序。");
+    }
+
+    // 静默导入 TMP Essentials（内置菜单会弹交互窗口，桥无法点击；这里用非交互 ImportPackage）。
+    [MenuItem("Tools/MCP Tuning/Import TMP Essentials (silent)")]
+    public static void ImportTmpEssentialsSilent()
+    {
+        string full = Path.GetFullPath("Packages/com.unity.ugui/Package Resources/TMP Essential Resources.unitypackage");
+        if (!File.Exists(full)) { Debug.LogError($"[MCP] 找不到 TMP Essentials 包：{full}"); return; }
+        AssetDatabase.ImportPackage(full, false); // false = 非交互，无弹窗（异步，完成后会自动刷新）
+        Debug.Log($"[MCP] 正在导入 TMP Essentials：{full}");
+    }
+
+    // --------------------------- §10：提示框美化（art-deco 9-slice 边框） ---------------------------
+    [MenuItem("Tools/MCP Tuning/Apply Skill ToolTip Skin")]
+    public static void ApplySkillToolTipSkin()
+    {
+        var frame = LoadSubSprite("Assets/Art/UI/artdecoUI_PIPO_tr.png", "artdecoUI_PIPO_tr_14");
+        if (frame == null) { Debug.LogError("[MCP] 找不到 artdecoUI_PIPO_tr_14（确认已导入并 Refresh）"); return; }
+
+        var canvasGO = GameObject.Find("UI_Canvas");
+        var tip = canvasGO != null ? canvasGO.GetComponentInChildren<UI_SkillToolTip>(true) : null;
+        if (tip == null) { Debug.LogError("[MCP] 无 SkillToolTip，先跑 Build Skill ToolTip"); return; }
+
+        // 暗底略调暖以配 art-deco（保留实心填充，保证文字清晰）
+        var bg = tip.GetComponent<Image>();
+        if (bg != null) bg.color = new Color(0.10f, 0.085f, 0.07f, 0.97f);
+
+        // 叠一层 9-slice 装饰边框（已存在则复用，幂等）
+        var tipRT = tip.GetComponent<RectTransform>();
+        var found = tipRT.Find("Frame") as RectTransform;
+        var frameRT = found != null ? found : NewUIChild("Frame", tipRT);
+        frameRT.anchorMin = Vector2.zero; frameRT.anchorMax = Vector2.one;
+        frameRT.offsetMin = Vector2.zero; frameRT.offsetMax = Vector2.zero;
+        var fimg = frameRT.GetComponent<Image>();
+        if (fimg == null) fimg = frameRT.gameObject.AddComponent<Image>();
+        fimg.sprite = frame;
+        fimg.type = Image.Type.Sliced;
+        fimg.color = Color.white;
+        fimg.raycastTarget = false;
+        fimg.pixelsPerUnitMultiplier = 1f;
+        frameRT.SetAsFirstSibling(); // 在文字下层，仅作边框
+
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] 提示框已套 art-deco 9-slice 边框（artdecoUI_PIPO_tr_14）。");
+    }
+
+    private static Sprite LoadSubSprite(string path, string spriteName)
+    {
+        foreach (var a in AssetDatabase.LoadAllAssetsAtPath(path))
+            if (a is Sprite s && s.name == spriteName) return s;
+        return null;
+    }
+
+    // 把提示框改成竖版 + 三段文字重排（标题上/描述中/需求左下），对齐目标参考图。
+    [MenuItem("Tools/MCP Tuning/Relayout Skill ToolTip")]
+    public static void RelayoutSkillToolTip()
+    {
+        var canvasGO = GameObject.Find("UI_Canvas");
+        var tip = canvasGO != null ? canvasGO.GetComponentInChildren<UI_SkillToolTip>(true) : null;
+        if (tip == null) { Debug.LogError("[MCP] 无 SkillToolTip"); return; }
+
+        var tipRT = tip.GetComponent<RectTransform>();
+        tipRT.sizeDelta = new Vector2(380, 460); // 竖版
+
+        // 三段从上往下顺排（都顶对齐）：标题 → 描述 → 需求紧跟其后；底部留装饰余白，避免短描述时中间空洞、需求贴底边
+        SetTMP(tipRT, "Name",         new Vector2(0, 175), new Vector2(320, 55),  32, FontStyles.Bold,   TextAlignmentOptions.Top);
+        SetTMP(tipRT, "Description",  new Vector2(0, 110), new Vector2(320, 70),  21, FontStyles.Normal, TextAlignmentOptions.Top);
+        SetTMP(tipRT, "Requirements", new Vector2(0, -35), new Vector2(320, 210), 19, FontStyles.Normal, TextAlignmentOptions.TopLeft);
+
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] 提示框已改竖版布局（标题上/描述中/需求左下）。");
+    }
+
+    private static void SetTMP(RectTransform parent, string name, Vector2 pos, Vector2 size, float fontSize, FontStyles style, TextAlignmentOptions align)
+    {
+        var rt = parent.Find(name) as RectTransform;
+        if (rt == null) { Debug.LogWarning($"[MCP] 找不到子文本 {name}"); return; }
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+        var t = rt.GetComponent<TextMeshProUGUI>();
+        if (t != null) { t.fontSize = fontSize; t.fontStyle = style; t.alignment = align; }
     }
 
     private static void EnsureFolder(string folder)

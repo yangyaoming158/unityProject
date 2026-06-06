@@ -14,6 +14,7 @@ namespace Game.UI
         protected virtual void Awake()
         {
             rect = GetComponent<RectTransform>();
+            rect.position = new Vector2(9999, 9999); // 启动即移出屏幕隐藏，hover 时才出现
         }
 
         public virtual void ShowToolTip(bool show, RectTransform targetRect)

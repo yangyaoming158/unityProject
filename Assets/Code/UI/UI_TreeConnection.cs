@@ -25,6 +25,14 @@ namespace Game.UI
 
         public Image GetConnectionImage() => connectionLength.GetComponent<Image>();
 
+        // 编辑器自动化用：指派三个关键 RectTransform。
+        public void Configure(RectTransform rotation, RectTransform length, RectTransform childPoint)
+        {
+            rotationPoint = rotation;
+            connectionLength = length;
+            childNodeConnectionPoint = childPoint;
+        }
+
         public Vector2 GetConnectionPoint(RectTransform rect)
         {
             RectTransformUtility.ScreenPointToLocalPointInRectangle(

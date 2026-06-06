@@ -82,5 +82,12 @@ namespace Game.UI
 
         public void SetConnectionImage(Image image) => connectionImage = image;
         public void SetPosition(Vector2 position) => rect.anchoredPosition = position;
+
+        // 编辑器自动化用：一次性配好连线明细与连线实例（数量需一致）。
+        public void Configure(UI_TreeConnectDetails[] details, UI_TreeConnection[] conns)
+        {
+            connectionDetails = details;
+            connections = conns;
+        }
     }
 }

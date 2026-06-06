@@ -16,6 +16,10 @@ namespace Game.UI
         {
             skillToolTip = GetComponentInChildren<UI_SkillToolTip>(true);
             skillTree = GetComponentInChildren<UI_SkillTree>(true);
+
+            // 运行时默认关闭技能树（编辑器里保持可见以便搭建）；之后 K 键开/关
+            if (skillTree != null) skillTree.gameObject.SetActive(false);
+            skillTreeEnabled = false;
         }
 
         private void Update()
