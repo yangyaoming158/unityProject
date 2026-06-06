@@ -473,6 +473,8 @@ MonoBehaviour:
   _chillColor: {r: 0, g: 1, b: 1, a: 1}
   _burnColor: {r: 1, g: 0, b: 0, a: 1}
   _electrifyColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
+  _onHitVfx: {fileID: 461330453383397614, guid: b748fff7caeab584fb449d07c352b14d, type: 3}
+  _onHitTowardAttacker: 0.3
 --- !u!114 &7921863518795093577
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -496,6 +498,11 @@ MonoBehaviour:
   _electrifyChargeBuildUp: 0.4
   _fireScale: 0.8
   _lightningScale: 2.5
+  _onHitTargetVfx: {fileID: 6113497177113950821, guid: aede666470724374ab41c9817159b06b, type: 3}
+  _hitVfxCount: 3
+  _hitVfxSpread: 0.6
+  _hitVfxStagger: 0.04
+  _hitVfxScaleJitter: {x: 0.85, y: 1.15}
   counterDuration: 0.2
 --- !u!114 &5191137944191350219
 MonoBehaviour:

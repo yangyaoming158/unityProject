@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -27,6 +28,18 @@ namespace Game.Core
         [SerializeField] private float _fireScale = 0.8f;
         [Tooltip("链式电击伤害 = 雷属性伤害 × 此系数")]
         [SerializeField] private float _lightningScale = 2.5f;
+
+        [Header("命中目标特效（在被命中目标处动态爆发 ≥N 个随机偏移）")]
+        [Tooltip("命中目标时在其身上生成的打击特效预制体（空=不放；仅玩家赋值=敌人被击中时显示，敌人留空）")]
+        [SerializeField] private GameObject _onHitTargetVfx;
+        [Tooltip("每次命中生成的特效数量（≥3 个随机偏移营造动态打击感）")]
+        [SerializeField] private int _hitVfxCount = 3;
+        [Tooltip("随机偏移半径（世界单位）")]
+        [SerializeField] private float _hitVfxSpread = 0.6f;
+        [Tooltip("逐个出现的间隔秒数（0=同时爆发）")]
+        [SerializeField] private float _hitVfxStagger = 0.04f;
+        [Tooltip("每个特效的随机缩放区间")]
+        [SerializeField] private Vector2 _hitVfxScaleJitter = new Vector2(0.85f, 1.15f);
 
         private Entity_Stats _stats; // 攻击力改由属性提供（含力量/暴击/元素）
 
@@ -82,6 +95,10 @@ namespace Game.Core
                 // 命中且带元素 → 施加对应异常状态（闪避/未命中不触发）
                 if (gotHit && element != ElementType.None)
                     ApplyStatusEffect(targetCollider.transform, element);
+
+                // 命中且配了打击特效 → 在目标处爆发一组随机偏移特效（动态打击感；闪避/未命中不触发）
+                if (gotHit && _onHitTargetVfx != null)
+                    StartCoroutine(SpawnHitBurst(targetCollider.bounds.center));
             }
         }
 
@@ -104,6 +121,21 @@ namespace Game.Core
             {
                 float lightningDamage = (_stats != null ? _stats.lightningDamage.GetValue() : 0f) * _lightningScale;
                 handler.ApplyElectrifyEffect(_statusDefaultDuration, lightningDamage, _electrifyChargeBuildUp);
+            }
+        }
+
+        // 命中目标处爆发 N 个随机偏移/朝向/缩放的一次性打击特效（VFX_SpriteSheetPlayer 播完自毁）。
+        private IEnumerator SpawnHitBurst(Vector3 center)
+        {
+            for (int i = 0; i < _hitVfxCount; i++)
+            {
+                Vector3 pos = center + (Vector3)(Random.insideUnitCircle * _hitVfxSpread);
+                var fx = Instantiate(_onHitTargetVfx, pos, Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
+                float s = Random.Range(_hitVfxScaleJitter.x, _hitVfxScaleJitter.y);
+                fx.transform.localScale *= s;
+                var sr = fx.GetComponentInChildren<SpriteRenderer>();
+                if (sr != null) sr.flipX = Random.value > 0.5f;
+                if (_hitVfxStagger > 0f) yield return new WaitForSeconds(_hitVfxStagger);
             }
         }
 

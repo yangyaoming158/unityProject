@@ -18,6 +18,12 @@ namespace Game.Core
         [SerializeField] private Color _burnColor = Color.red;
         [SerializeField] private Color _electrifyColor = Color.yellow;
 
+        [Header("自身受击特效（受击时在自身处固定生成）")]
+        [Tooltip("自身受击时生成的特效预制体（空=不放；仅玩家赋值=玩家被击中时显示）")]
+        [SerializeField] private GameObject _onHitVfx;
+        [Tooltip("沿攻击者方向的水平偏移（固定出现位置的微调）")]
+        [SerializeField] private float _onHitTowardAttacker = 0.3f;
+
         public void Awake()
         {
             sr = GetComponentInChildren<SpriteRenderer>();
@@ -76,6 +82,19 @@ namespace Game.Core
             sr.material = _onDamageMaterial;
             yield return new WaitForSeconds(_onDamageVfxDuration);
             sr.material = _originalMaterial;
+        }
+
+        // 受击时在自身处生成一次性受击特效（朝攻击者方向略微偏移；空引用则跳过）。
+        public void PlayOnHitVfx(Transform damageDealer)
+        {
+            if (_onHitVfx == null) return;
+            Vector3 pos = transform.position;
+            if (damageDealer != null)
+            {
+                float dir = damageDealer.position.x > transform.position.x ? 1f : -1f;
+                pos += new Vector3(dir * _onHitTowardAttacker, 0f, 0f);
+            }
+            Instantiate(_onHitVfx, pos, Quaternion.identity);
         }
     }
 }

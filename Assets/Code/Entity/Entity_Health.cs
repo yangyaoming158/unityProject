@@ -97,6 +97,7 @@ namespace Game.Core
             float duration = CalculateDuration(finalDamage);
             Vector2 knockbackDir = CalculateKnockback(finalDamage, damageDealer);
             entity_VFX?.PlayeDamageVFX();
+            entity_VFX?.PlayOnHitVfx(damageDealer);
 
 
             _entity?.ReciveKnockback(knockbackDir, duration);

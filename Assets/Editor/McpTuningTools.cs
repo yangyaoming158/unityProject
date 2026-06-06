@@ -715,6 +715,102 @@ public static class McpTuningTools
         else { failed++; Debug.LogError($"[MCP] 预制化失败：{goName} → {prefabPath}"); }
     }
 
+    // --------------------------- VFX：命中特效（CritHit / Hit） ---------------------------
+    // 把两套"文件夹装单图帧"打成一次性序列帧预制体，自动接到玩家预制体。
+    // 映射（用户修订后）：玩家被击中 → CritHit(固定单个)；敌人被击中 → Hit(≥N 随机偏移动态爆发，由玩家攻击命中触发)。
+    private const string CritHitFramesDir   = "Assets/Art/VFX/CritHit_01";
+    private const string PlayerHitFramesDir = "Assets/Art/VFX/Hit_01";
+    private const string PlayerPrefabPath   = "Assets/Prefabs/Actors/Player.prefab";
+
+    [MenuItem("Tools/MCP Tuning/Build Hit VFX (CritHit + Hit)")]
+    public static void BuildHitVfx()
+    {
+        var critPrefab = BuildSpriteSheetVfxPrefab(CritHitFramesDir,   "VFX_CritHit"); // CritHit 图（FX024，6 帧）
+        var hitPrefab  = BuildSpriteSheetVfxPrefab(PlayerHitFramesDir, "VFX_Hit");     // Hit 图（SP103，4 帧）
+        if (critPrefab == null || hitPrefab == null) return;
+
+        // 清理旧命名的孤立预制体（早期版本叫 VFX_PlayerHit）
+        const string oldHitPath = VfxPrefabDir + "/VFX_PlayerHit.prefab";
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(oldHitPath) != null) AssetDatabase.DeleteAsset(oldHitPath);
+
+        // 自动接到玩家预制体资产（Phase 2 后核心对象已预制化）：用 LoadPrefabContents 改可编辑副本再存回。
+        var root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+        if (root == null) { Debug.LogError($"[MCP] 找不到玩家预制体：{PlayerPrefabPath}"); return; }
+
+        int wired = 0;
+        wired += SetObjectRef(root, "Entity_VFX",    "_onHitVfx",       critPrefab) ? 1 : 0; // 玩家被击中 → CritHit（固定）
+        wired += SetObjectRef(root, "Player_Combat", "_onHitTargetVfx", hitPrefab)  ? 1 : 0; // 敌人被击中 → Hit（动态爆发）
+        PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
+        PrefabUtility.UnloadPrefabContents(root);
+
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[MCP] Build Hit VFX 完成：玩家被击中→CritHit(固定) / 敌人被击中→Hit(动态)，玩家预制体接线 {wired}/2。请手动试玩验收。");
+    }
+
+    // 文件夹装单图帧 → 一次性序列帧预制体（按文件名尾部数字排序；对齐落雷但源是文件夹而非图集）。
+    private static GameObject BuildSpriteSheetVfxPrefab(string framesDir, string prefabName)
+    {
+        if (!AssetDatabase.IsValidFolder(framesDir))
+        {
+            Debug.LogError($"[MCP] 帧文件夹不存在：{framesDir}（确认已拷入并 Refresh）");
+            return null;
+        }
+
+        // 收集该文件夹下每张 PNG 的精灵子资产，按【文件名尾部数字】升序（兼容 _1..6 与 _01..04）
+        var entries = new System.Collections.Generic.List<(int order, Sprite sprite)>();
+        foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { framesDir }))
+        {
+            var path = AssetDatabase.GUIDToAssetPath(guid);
+            Sprite sp = null;
+            foreach (var a in AssetDatabase.LoadAllAssetsAtPath(path))
+                if (a is Sprite s) { sp = s; break; }
+            if (sp != null) entries.Add((TrailingNumber(Path.GetFileNameWithoutExtension(path)), sp));
+        }
+        if (entries.Count == 0) { Debug.LogError($"[MCP] {framesDir} 下无精灵帧（确认 Sprite Mode 正确并已 Refresh）。"); return null; }
+        entries.Sort((a, b) => a.order.CompareTo(b.order));
+
+        var frames = new Sprite[entries.Count];
+        for (int i = 0; i < entries.Count; i++) frames[i] = entries[i].sprite;
+
+        var go = new GameObject(prefabName, typeof(SpriteRenderer), typeof(VFX_SpriteSheetPlayer));
+        var sr = go.GetComponent<SpriteRenderer>();
+        sr.sprite = frames[0];
+        sr.sortingOrder = 45; // 盖在角色之上
+        go.GetComponent<VFX_SpriteSheetPlayer>().SetFrames(frames);
+
+        EnsureFolder(VfxPrefabDir);
+        string prefabPath = VfxPrefabDir + "/" + prefabName + ".prefab";
+        var prefab = PrefabUtility.SaveAsPrefabAsset(go, prefabPath);
+        Object.DestroyImmediate(go);
+        Debug.Log($"[MCP] 已建 {prefabName}（{frames.Length} 帧）→ {prefabPath}");
+        return prefab;
+    }
+
+    // 取字符串尾部连续数字（无则 0）。用于帧序排序。
+    private static int TrailingNumber(string s)
+    {
+        int i = s.Length;
+        while (i > 0 && char.IsDigit(s[i - 1])) i--;
+        return (i < s.Length && int.TryParse(s.Substring(i), out int n)) ? n : 0;
+    }
+
+    // 给(已加载的预制体副本)上某组件的对象引用字段赋值（按组件类型名 + 序列化字段名）。
+    private static bool SetObjectRef(GameObject root, string componentTypeName, string fieldName, Object value)
+    {
+        foreach (var comp in root.GetComponentsInChildren<Component>(true))
+        {
+            if (comp == null || comp.GetType().Name != componentTypeName) continue;
+            var so = new SerializedObject(comp);
+            var p = so.FindProperty(fieldName);
+            if (p == null) { Debug.LogWarning($"[MCP] {componentTypeName} 无序列化字段 {fieldName}"); return false; }
+            p.objectReferenceValue = value;
+            so.ApplyModifiedProperties();
+            return true;
+        }
+        Debug.LogWarning($"[MCP] 预制体上未找到组件 {componentTypeName}");
+        return false;
+    }
+
     private static void EnsureFolder(string folder)
     {
         if (AssetDatabase.IsValidFolder(folder)) return;
