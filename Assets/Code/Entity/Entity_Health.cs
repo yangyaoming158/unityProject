@@ -44,8 +44,9 @@ namespace Game.Core
             // 最大生命改由属性提供（含体力反哺）；无属性实体才回退到序列化的 maxHealth 字段。
             if (_stats != null)
             {
-                // 防呆：有 Entity_Stats 时本字段无效。若被改过（≠默认值）却期望生效，给出明确提示。
-                if (!Mathf.Approximately(maxHealth, FallbackMaxHealthDefault))
+                // 防呆：有 Entity_Stats 时本字段无效。仅当填了"像是想生效的"正数（>0 且 ≠ 默认 100）才提醒；
+                // 0 或默认值是常见的无害残留（如骷髅字段为 0），不刷屏。
+                if (maxHealth > 0f && !Mathf.Approximately(maxHealth, FallbackMaxHealthDefault))
                     Debug.LogWarning($"[{name}] Entity_Health.maxHealth({maxHealth}) 被忽略：有 Entity_Stats 时" +
                                      $"最大生命由 DefaultStatSetupSO 决定，请改 SO 的 maxHealth。", this);
                 maxHealth = _stats.GetMaxHealth();
