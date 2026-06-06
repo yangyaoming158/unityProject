@@ -23,7 +23,7 @@ MonoBehaviour:
   fireDamage: 0
   iceDamage: 0
   lightningDamage: 0
-  maxHealth: 100
+  maxHealth: 300
   healthRegen: 0
   armor: 20
   evasion: 5
