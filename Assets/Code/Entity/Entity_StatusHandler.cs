@@ -117,8 +117,36 @@ namespace Game.Core
         private void DoLightningStrike(float damage)
         {
             if (_lightningStrikeVfx != null)
-                Instantiate(_lightningStrikeVfx, transform.position, Quaternion.identity);
+            {
+                var fx = Instantiate(_lightningStrikeVfx, transform.position, Quaternion.identity);
+                FitLightningToTarget(fx);
+            }
             _health?.TakeStatusDamage(damage);
+        }
+
+        /// <summary>
+        /// 让落雷特效适配被电实体：按其身高缩放到约 1.15×，并通过 <see cref="VFX_FollowTarget"/>
+        /// 每帧居中跟随。锚点用本实体的 <see cref="Collider2D"/>（在根上、不随动画姿态/翻转抖动、随实体移动），
+        /// 而非动画 SpriteRenderer 的包围盒——后者会因每次落雷快照到不同动画帧而落点忽左忽右（不稳定居中）。
+        /// </summary>
+        private void FitLightningToTarget(GameObject fx)
+        {
+            var fxSr = fx.GetComponentInChildren<SpriteRenderer>();
+            if (fxSr == null || fxSr.sprite == null) return; // 取不到则保持原样，不报错
+
+            // 稳定锚点：碰撞体包围盒（不随动画姿态抖动），无则回退到自身位置 2×2 盒
+            var anchor = GetComponent<Collider2D>();
+            Bounds b = anchor != null ? anchor.bounds : new Bounds(transform.position, Vector3.one * 2f);
+
+            // 缩放：雷单帧原生高度（scale=1，世界单位）→ 目标身高 × 1.15
+            float fxNativeHeight = fxSr.sprite.bounds.size.y;
+            float scale = fxNativeHeight > 0f ? (b.size.y * 1.15f) / fxNativeHeight : 1f;
+            fx.transform.localScale = new Vector3(scale, scale, 1f);
+
+            // 轴心无关地居中：sprite.bounds.center 是几何中心相对原点的偏移；跟随组件每帧用它把
+            // 雷柱视觉中心对到碰撞体中心（该图集轴心其实是 Center，绝不能再按左下角左移/下移）
+            Vector2 visualOffset = (Vector2)fxSr.sprite.bounds.center * scale;
+            fx.AddComponent<VFX_FollowTarget>().Init(transform, anchor, visualOffset);
         }
 
         private void StopElectrify()

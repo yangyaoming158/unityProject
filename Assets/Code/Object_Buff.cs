@@ -1,4 +1,3 @@
-using System.Collections;
 using UnityEngine;
 using Game.Core;
 
@@ -15,19 +14,18 @@ namespace Game
     }
 
     /// <summary>
-    /// 可触碰的增益物体：玩家进入触发器时，按 buffs 给其 Entity_Stats 加一组临时修饰器
-    /// （以 buffName 为来源），持续 buffDuration 后移除并销毁自身。漂浮上下浮动作为可见提示。
-    /// 复用 §09 的 StatModifier 机制（GetStatByType + AddModifier/RemoveModifier）。对齐教程 Object_Buff。
+    /// 可触碰的增益物体（buff 的"定义 + 拾取触发器"）：玩家进入触发器时，把这组 buffs + 时长 + 互斥分组
+    /// 交给目标身上的 <see cref="Entity_BuffHandler"/>（无则懒挂载），随后销毁自身——加成的施加/计时/到期
+    /// 撤销都由 handler 统一维护（同组互斥、异组叠加）。漂浮上下浮动作为可见提示。对齐教程 Object_Buff。
     /// </summary>
     public class Object_Buff : MonoBehaviour
     {
-        private SpriteRenderer sr;
-        private Entity_Stats statsToModify;
-
         [Header("Buff details")]
         [SerializeField] private Buff[] buffs;
         [SerializeField] private string buffName = "buff";
         [SerializeField] private float buffDuration = 4f;
+        [Tooltip("互斥分组：同组 buff 互相覆盖（如三元素都填 \"Element\"）；留空 = 可与其它 buff 叠加（如攻速）")]
+        [SerializeField] private string buffGroup = "";
         [SerializeField] private bool canBeUsed = true;
 
         [Header("Floaty movement")]
@@ -37,7 +35,6 @@ namespace Game
 
         private void Awake()
         {
-            sr = GetComponentInChildren<SpriteRenderer>();
             startPosition = transform.position;
         }
 
@@ -51,36 +48,16 @@ namespace Game
         {
             if (!canBeUsed) return;
 
-            statsToModify = collision.GetComponent<Entity_Stats>();
-            if (statsToModify == null) return; // 非属性实体（无 Entity_Stats）忽略
+            // 仅对带属性的实体生效；buff 寿命交给目标身上的 Entity_BuffHandler（无则懒挂载，保证可用）。
+            var stats = collision.GetComponent<Entity_Stats>();
+            if (stats == null) return; // 非属性实体（无 Entity_Stats）忽略
 
-            StartCoroutine(BuffCo(buffDuration));
-        }
+            var handler = stats.GetComponent<Entity_BuffHandler>();
+            if (handler == null) handler = stats.gameObject.AddComponent<Entity_BuffHandler>();
 
-        private IEnumerator BuffCo(float duration)
-        {
             canBeUsed = false;
-            if (sr != null) sr.color = Color.clear; // 拾取后隐藏外观，加成期间保留物体以便到期移除
-            ApplyBuff(true);
-
-            yield return new WaitForSeconds(duration);
-
-            ApplyBuff(false);
-            Destroy(gameObject);
-        }
-
-        private void ApplyBuff(bool apply)
-        {
-            if (statsToModify == null) return;
-
-            foreach (var buff in buffs)
-            {
-                var stat = statsToModify.GetStatByType(buff.type);
-                if (stat == null) continue;
-
-                if (apply) stat.AddModifier(buff.value, buffName);
-                else stat.RemoveModifier(buffName);
-            }
+            handler.Apply(buffs, buffDuration, buffGroup, buffName);
+            Destroy(gameObject); // 拾取物职责结束，加成由 handler 维护
         }
     }
 }

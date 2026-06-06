@@ -547,6 +547,13 @@ public static class McpTuningTools
             if (es.CompareTag("Player")) { player = es.gameObject; break; }
         Vector3 basePos = player != null ? player.transform.position + new Vector3(2f, 0.5f, 0f) : Vector3.zero;
 
+        // 确保玩家挂有中央增益管理器（运行时 Object_Buff 也会懒挂载，这里只为进场景、可在 Inspector 查看）
+        if (player != null && player.GetComponent<Entity_BuffHandler>() == null)
+        {
+            Undo.AddComponent<Entity_BuffHandler>(player);
+            EditorUtility.SetDirty(player);
+        }
+
         SpawnElementalBuff("Buff_Fire", "potion_1", new Color(1f, .35f, .2f), StatType.FireDamage, basePos);
         SpawnElementalBuff("Buff_Ice", "potion_2", new Color(.4f, .8f, 1f), StatType.IceDamage, basePos + new Vector3(1.2f, 0f, 0f));
         SpawnElementalBuff("Buff_Lightning", "potion_3", new Color(1f, .9f, .2f), StatType.LightningDamage, basePos + new Vector3(2.4f, 0f, 0f));
@@ -555,7 +562,8 @@ public static class McpTuningTools
         SetPlayerDemoElement(ElementType.None);
 
         UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
-        Debug.Log("[MCP] 已生成 火/冰/雷 三个元素拾取 buff（各 +8 元素伤害 / 8s），并清零玩家元素基线。");
+        Debug.Log("[MCP] 已生成 火/冰/雷 三个元素拾取 buff（各 +8 元素伤害 / 8s，同组互斥），" +
+                  "已确保玩家挂 Entity_BuffHandler，并清零玩家元素基线。");
     }
 
     private static void SpawnElementalBuff(string name, string spriteName, Color tint, StatType type, Vector3 pos)
@@ -583,6 +591,7 @@ public static class McpTuningTools
         var so = new SerializedObject(buff);
         so.FindProperty("buffName").stringValue = name;
         so.FindProperty("buffDuration").floatValue = 8f;
+        so.FindProperty("buffGroup").stringValue = "Element"; // 火/冰/雷同组 → 互相覆盖（拾新即时替旧）
         var arr = so.FindProperty("buffs");
         arr.arraySize = 1;
         var e0 = arr.GetArrayElementAtIndex(0);
