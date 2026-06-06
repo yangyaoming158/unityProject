@@ -5,8 +5,10 @@ using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 using Game.Core;
 using Game.UI;
+using Game.Skills;
 
 /// <summary>
 /// Bridge utilities invoked by Claude through mcp-unity's `execute_menu_item`.
@@ -809,6 +811,119 @@ public static class McpTuningTools
         }
         Debug.LogWarning($"[MCP] 预制体上未找到组件 {componentTypeName}");
         return false;
+    }
+
+    // --------------------------- §10 C1：技能树脚手架（数据 + Canvas + 节点） ---------------------------
+    private const string SkillDataDir   = "Assets/Data/Skills";
+    private const string SkillIconsPath = "Assets/Art/UI/Icons/SkillIcons.png";
+
+    [MenuItem("Tools/MCP Tuning/Build Skill Tree (Scaffold + Nodes)")]
+    public static void BuildSkillTreeScaffold()
+    {
+        // 1) 取图标子精灵
+        var icons = new System.Collections.Generic.List<Sprite>();
+        foreach (var a in AssetDatabase.LoadAllAssetsAtPath(SkillIconsPath))
+            if (a is Sprite sp) icons.Add(sp);
+        if (icons.Count == 0) { Debug.LogError($"[MCP] 无图标子精灵：{SkillIconsPath}（确认 Multiple 切片并 Refresh）"); return; }
+        icons.Sort((x, y) => string.CompareOrdinal(x.name, y.name));
+
+        // 2) 种 5 个示例技能 SO（非破坏式：已存在则更新文案/图标）
+        string[] names = { "Healing Wisp", "Cleanse", "Quick Thinking", "Time Echo", "Timeless Attack" };
+        string[] descs =
+        {
+            "Summon a wisp that heals you over time.",
+            "Removes negative ailments from you.",
+            "Reduces your skill cooldowns.",
+            "Leave a time echo that repeats your actions.",
+            "Your attacks briefly ignore the flow of time.",
+        };
+        EnsureFolder(SkillDataDir);
+        var skills = new SkillDataSO[names.Length];
+        for (int i = 0; i < names.Length; i++)
+        {
+            string path = $"{SkillDataDir}/Skill data - {names[i]}.asset";
+            var so = AssetDatabase.LoadAssetAtPath<SkillDataSO>(path);
+            if (so == null) { so = ScriptableObject.CreateInstance<SkillDataSO>(); AssetDatabase.CreateAsset(so, path); }
+            so.displayName = names[i];
+            so.description = descs[i];
+            so.cost = 1;
+            so.icon = icons[Mathf.Min(i * 9, icons.Count - 1)];
+            EditorUtility.SetDirty(so);
+            skills[i] = so;
+        }
+        AssetDatabase.SaveAssets();
+
+        // 3) Canvas（Overlay + Scaler + Raycaster + UI_Root） + EventSystem
+        var canvasGO = GameObject.Find("UI_Canvas");
+        if (canvasGO == null)
+        {
+            canvasGO = new GameObject("UI_Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(UI_Root));
+            canvasGO.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvasGO.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+        }
+        if (Object.FindFirstObjectByType<EventSystem>() == null)
+            new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+
+        // 4) 技能树面板（全屏暗底）+ UI_SkillTree
+        var panel = NewUIChild("SkillTreePanel", canvasGO.transform);
+        panel.anchorMin = Vector2.zero; panel.anchorMax = Vector2.one;
+        panel.offsetMin = Vector2.zero; panel.offsetMax = Vector2.zero;
+        var panelImg = panel.gameObject.AddComponent<Image>();
+        panelImg.color = new Color(0.05f, 0.05f, 0.08f, 0.9f);
+        var tree = panel.gameObject.AddComponent<UI_SkillTree>();
+
+        // 5) 5 个节点（简单一行，C2 再接连线/树形）
+        for (int i = 0; i < skills.Length; i++)
+        {
+            var node = CreateTreeNode(panel, skills[i]);
+            node.anchoredPosition = new Vector2(-400 + i * 200, 80);
+        }
+
+        // 6) 接 UI_Root.skillTree
+        var root = canvasGO.GetComponent<UI_Root>();
+        var soRoot = new SerializedObject(root);
+        soRoot.FindProperty("skillTree").objectReferenceValue = tree;
+        soRoot.ApplyModifiedProperties();
+
+        EditorUtility.SetDirty(canvasGO);
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log($"[MCP] 技能树脚手架完成：{skills.Length} 个技能 SO + Canvas/EventSystem/面板/{skills.Length} 节点（图标子精灵 {icons.Count} 个）。");
+    }
+
+    private static RectTransform NewUIChild(string name, Transform parent)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        return go.GetComponent<RectTransform>();
+    }
+
+    private static RectTransform CreateTreeNode(RectTransform parent, SkillDataSO skill)
+    {
+        var node = NewUIChild("UI_TreeNode - " + skill.displayName, parent);
+        node.anchorMin = node.anchorMax = new Vector2(0.5f, 0.5f);
+        node.sizeDelta = new Vector2(80, 80);
+        var frame = node.gameObject.AddComponent<Image>();
+        frame.color = new Color(0.15f, 0.15f, 0.18f, 1f);
+
+        var icon = NewUIChild("Icon", node);
+        icon.anchorMin = icon.anchorMax = new Vector2(0.5f, 0.5f);
+        icon.sizeDelta = new Vector2(64, 64);
+        icon.anchoredPosition = Vector2.zero;
+        var iconImg = icon.gameObject.AddComponent<Image>();
+        iconImg.sprite = skill.icon;
+        iconImg.preserveAspect = true;
+
+        node.gameObject.AddComponent<UI_TreeConnectHandler>();
+        var treeNode = node.gameObject.AddComponent<UI_TreeNode>();
+        treeNode.skillData = skill;
+
+        var soNode = new SerializedObject(treeNode);
+        soNode.FindProperty("skillIcon").objectReferenceValue = iconImg;
+        soNode.ApplyModifiedProperties();
+
+        return node;
     }
 
     private static void EnsureFolder(string folder)

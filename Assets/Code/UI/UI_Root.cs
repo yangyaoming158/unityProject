@@ -1,0 +1,35 @@
+using UnityEngine;
+
+namespace Game.UI
+{
+    /// <summary>
+    /// 中央 UI 宿主（对齐教程 UI，改名 UI_Root 以免 Game.UI.UI 自指）。持技能树与其 ToolTip，
+    /// 负责开关技能树面板。日后 §13 背包 / §15 HUD 在此扩展更多 UI 子系统。
+    /// </summary>
+    public class UI_Root : MonoBehaviour
+    {
+        public UI_SkillToolTip skillToolTip;
+        public UI_SkillTree skillTree;
+        private bool skillTreeEnabled;
+
+        private void Awake()
+        {
+            skillToolTip = GetComponentInChildren<UI_SkillToolTip>(true);
+            skillTree = GetComponentInChildren<UI_SkillTree>(true);
+        }
+
+        private void Update()
+        {
+            // 旧版 Input（对齐项目输入风格）：K 开关技能树
+            if (Input.GetKeyDown(KeyCode.K))
+                ToggleSkillTreeUI();
+        }
+
+        public void ToggleSkillTreeUI()
+        {
+            skillTreeEnabled = !skillTreeEnabled;
+            if (skillTree != null) skillTree.gameObject.SetActive(skillTreeEnabled);
+            if (skillToolTip != null) skillToolTip.ShowToolTip(false, null);
+        }
+    }
+}
