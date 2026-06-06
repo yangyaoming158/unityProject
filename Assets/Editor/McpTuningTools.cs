@@ -215,7 +215,7 @@ public static class McpTuningTools
     // ----------------------------- Stats setup -----------------------------
     // §09 A 期：生成默认属性资产、给实体挂 Entity_Stats、并在编辑模式自检派生属性。
 
-    private const string StatsAssetDir = "Assets/Settings";
+    private const string StatsAssetDir = "Assets/Data"; // Phase1：游戏数值 SO 统一收拢于 Assets/Data（与 URP 渲染设置分开）
     private const string PlayerStatsAssetPath = StatsAssetDir + "/DefaultStats_Player.asset";
     private const string SkeletonStatsAssetPath = StatsAssetDir + "/DefaultStats_Skeleton.asset";
 
@@ -484,10 +484,10 @@ public static class McpTuningTools
     }
 
     // --------------------------- VFX：落雷（感电链击） ---------------------------
-    // 把导入的落雷序列帧（Assets/Resources/VFX/LightingStrike.png，已切 14 帧）打包成
+    // 把导入的落雷序列帧（Assets/Art/VFX/LightingStrike.png，已切 14 帧）打包成
     // 一次性 VFX 预制体，并自动接到场景里所有 Entity_StatusHandler 的 _lightningStrikeVfx。
 
-    private const string LightningStrikeTexPath = "Assets/Resources/VFX/LightingStrike.png";
+    private const string LightningStrikeTexPath = "Assets/Art/VFX/LightingStrike.png"; // Phase1：美术迁出 Resources → Art
     private const string VfxPrefabDir = "Assets/Prefabs/VFX";
     private const string LightningStrikePrefabPath = VfxPrefabDir + "/VFX_LightningStrike.prefab";
 
@@ -600,6 +600,72 @@ public static class McpTuningTools
         so.ApplyModifiedProperties();
 
         EditorUtility.SetDirty(go);
+    }
+
+    // --------------------------- Phase 1：资产重组（一次性） ---------------------------
+    // 1) 全部美术从 Assets/Resources/ 迁出到 Assets/Art/（消除 Resources 全量打包反模式；本项目 0 处 Resources.Load）。
+    // 2) 4 个游戏数值 SO 收拢到 Assets/Data/。
+    // 用 AssetDatabase.MoveAsset：保 GUID、保切片导入设置、自动改所有引用。运行一次即可；已迁移后再跑为空操作。
+    [MenuItem("Tools/MCP Tuning/Phase1 - Reorg Assets (Resources->Art, SO->Data)")]
+    public static void Phase1ReorgAssets()
+    {
+        EnsureFolder("Assets/Art");
+        EnsureFolder("Assets/Data");
+
+        int moved = 0, failed = 0;
+
+        // 1) 美术：Resources/* → Art/*
+        string[,] artMoves =
+        {
+            { "Assets/Resources/Background",          "Assets/Art/Background" },
+            { "Assets/Resources/Decorations",         "Assets/Art/Decorations" },
+            { "Assets/Resources/HUD",                 "Assets/Art/HUD" },
+            { "Assets/Resources/Skeleton",            "Assets/Art/Skeleton" },
+            { "Assets/Resources/Tiles",               "Assets/Art/Tiles" },
+            { "Assets/Resources/VFX",                 "Assets/Art/VFX" },
+            { "Assets/Resources/Player_Graphics.png", "Assets/Art/Player_Graphics.png" },
+        };
+        for (int i = 0; i < artMoves.GetLength(0); i++)
+            MoveOneAsset(artMoves[i, 0], artMoves[i, 1], ref moved, ref failed);
+
+        // 2) 数值 SO → Data/（玩家/敌人移动数值 + 玩家/骷髅战斗数值）
+        string[,] dataMoves =
+        {
+            { "Assets/New Player Stats.asset",               "Assets/Data/New Player Stats.asset" },
+            { "Assets/Enemy Skeleton Stats.asset",           "Assets/Data/Enemy Skeleton Stats.asset" },
+            { "Assets/Settings/DefaultStats_Player.asset",   "Assets/Data/DefaultStats_Player.asset" },
+            { "Assets/Settings/DefaultStats_Skeleton.asset", "Assets/Data/DefaultStats_Skeleton.asset" },
+        };
+        for (int i = 0; i < dataMoves.GetLength(0); i++)
+            MoveOneAsset(dataMoves[i, 0], dataMoves[i, 1], ref moved, ref failed);
+
+        // 3) 删掉已空的 Resources（仅当其下无任何非 .meta 文件时）
+        if (AssetDatabase.IsValidFolder("Assets/Resources"))
+        {
+            string abs = Path.GetFullPath("Assets/Resources");
+            bool empty = true;
+            if (Directory.Exists(abs))
+                foreach (var f in Directory.GetFiles(abs, "*", SearchOption.AllDirectories))
+                    if (!f.EndsWith(".meta")) { empty = false; break; }
+
+            if (empty) { AssetDatabase.DeleteAsset("Assets/Resources"); Debug.Log("[MCP] 已删除空的 Assets/Resources。"); }
+            else Debug.LogWarning("[MCP] Assets/Resources 仍有未迁移文件，保留该文件夹。");
+        }
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        Debug.Log($"[MCP] Phase1 资产重组完成：成功 {moved} 项，失败 {failed} 项。");
+    }
+
+    // 源不存在（已迁过/本就没有）→ 跳过、不计失败；MoveAsset 返回空串=成功，否则为错误信息。
+    private static void MoveOneAsset(string src, string dst, ref int moved, ref int failed)
+    {
+        bool exists = AssetDatabase.IsValidFolder(src) || AssetDatabase.LoadAssetAtPath<Object>(src) != null;
+        if (!exists) { Debug.Log($"[MCP] 跳过（源不存在）：{src}"); return; }
+
+        string err = AssetDatabase.MoveAsset(src, dst);
+        if (string.IsNullOrEmpty(err)) { moved++; Debug.Log($"[MCP] 移动：{src} → {dst}"); }
+        else { failed++; Debug.LogError($"[MCP] 移动失败：{src} → {dst}：{err}"); }
     }
 
     private static void EnsureFolder(string folder)
