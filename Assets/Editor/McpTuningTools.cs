@@ -668,6 +668,53 @@ public static class McpTuningTools
         else { failed++; Debug.LogError($"[MCP] 移动失败：{src} → {dst}：{err}"); }
     }
 
+    // --------------------------- Phase 2：场景核心对象 → (连接的)预制体 ---------------------------
+    // PrefabUtility.SaveAsPrefabAssetAndConnect：把场景实例存成预制体资产，并把该实例反向"连接"到预制体
+    // （实例保留在场景、外部对它的引用不丢；内部子物体引用如 _targetCheck 自动重映射到预制体内部）。
+    // 幂等：已是预制体实例 / 目标文件已存在 / 场景根未找到 → 跳过。运行后请手动试玩验收
+    // （从预制体新拖一个进场景，确认能正常移动/受击/死亡）。
+    [MenuItem("Tools/MCP Tuning/Phase2 - Prefab-ize Scene Actors")]
+    public static void Phase2PrefabizeActors()
+    {
+        EnsureFolder("Assets/Prefabs/Actors");
+        EnsureFolder("Assets/Prefabs/Items");
+
+        int made = 0, skipped = 0, failed = 0;
+        PrefabizeOne("Player",           "Assets/Prefabs/Actors/Player.prefab",          ref made, ref skipped, ref failed);
+        PrefabizeOne("Enemy_Skeleton",   "Assets/Prefabs/Actors/Enemy_Skeleton.prefab",  ref made, ref skipped, ref failed);
+        PrefabizeOne("Chest",            "Assets/Prefabs/Items/Chest.prefab",            ref made, ref skipped, ref failed);
+        PrefabizeOne("Buff_Fire",        "Assets/Prefabs/Items/Buff_Fire.prefab",        ref made, ref skipped, ref failed);
+        PrefabizeOne("Buff_Ice",         "Assets/Prefabs/Items/Buff_Ice.prefab",         ref made, ref skipped, ref failed);
+        PrefabizeOne("Buff_Lightning",   "Assets/Prefabs/Items/Buff_Lightning.prefab",   ref made, ref skipped, ref failed);
+        PrefabizeOne("Buff_AttackSpeed", "Assets/Prefabs/Items/Buff_AttackSpeed.prefab", ref made, ref skipped, ref failed);
+
+        if (made > 0) UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        Debug.Log($"[MCP] Phase2 预制化完成：新建 {made}，跳过 {skipped}，失败 {failed}。请手动试玩验收（从预制体新拖一个验证）。");
+    }
+
+    private static void PrefabizeOne(string goName, string prefabPath, ref int made, ref int skipped, ref int failed)
+    {
+        // 仅在已加载场景的【根对象】中按名查找（避免误抓同名子物体）
+        GameObject go = null;
+        for (int s = 0; s < UnityEditor.SceneManagement.EditorSceneManager.sceneCount && go == null; s++)
+        {
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.GetSceneAt(s);
+            if (!scene.isLoaded) continue;
+            foreach (var root in scene.GetRootGameObjects())
+                if (root.name == goName) { go = root; break; }
+        }
+
+        if (go == null) { skipped++; Debug.LogWarning($"[MCP] 跳过（场景根未找到）：{goName}"); return; }
+        if (PrefabUtility.IsPartOfAnyPrefab(go)) { skipped++; Debug.Log($"[MCP] 跳过（已是预制体实例）：{goName}"); return; }
+        if (System.IO.File.Exists(prefabPath)) { skipped++; Debug.LogWarning($"[MCP] 跳过（预制体已存在）：{prefabPath}"); return; }
+
+        var prefab = PrefabUtility.SaveAsPrefabAssetAndConnect(go, prefabPath, InteractionMode.AutomatedAction, out bool success);
+        if (success && prefab != null) { made++; Debug.Log($"[MCP] 预制化：{goName} → {prefabPath}"); }
+        else { failed++; Debug.LogError($"[MCP] 预制化失败：{goName} → {prefabPath}"); }
+    }
+
     private static void EnsureFolder(string folder)
     {
         if (AssetDatabase.IsValidFolder(folder)) return;

@@ -106,4 +106,5 @@
 
 ## 执行记录
 
-- 2026-06-06 — **Phase 1 资产重组**：`Assets/Resources/{Background,Decorations,HUD,Skeleton,Tiles,VFX}` 与 `Player_Graphics.png` 迁至 `Assets/Art/`（`AssetDatabase.MoveAsset` 保 GUID/切片/引用），删除空 `Resources/`；4 个数值 SO 收拢 `Assets/Data/`；同步更新 `McpTuningTools.cs` 路径常量、`CLAUDE.md`、memory。玩法逻辑零改动，编译验证见提交说明。
+- 2026-06-06 — **Phase 1 资产重组**：`Assets/Resources/{Background,Decorations,HUD,Skeleton,Tiles,VFX}` 与 `Player_Graphics.png` 迁至 `Assets/Art/`（`AssetDatabase.MoveAsset` 保 GUID/切片/引用），删除空 `Resources/`；4 个数值 SO 收拢 `Assets/Data/`；同步更新 `McpTuningTools.cs` 路径常量、`CLAUDE.md`、memory。玩法逻辑零改动。提交 `2bacb55`。
+- 2026-06-06 — **Phase 2 核心对象预制化**：用 `PrefabUtility.SaveAsPrefabAssetAndConnect` 把 7 个场景实例转为(连接的)预制体 —— `Assets/Prefabs/Actors/{Player,Enemy_Skeleton}`、`Assets/Prefabs/Items/{Chest,Buff_Fire,Buff_Ice,Buff_Lightning,Buff_AttackSpeed}`；场景实例反向连接（外部引用/子物体引用不丢）。验证：编译 0 报错、EditMode 13/13、场景 7 PrefabInstance、截图无变化。为 §14 掉落 / §17 重生 的运行时实例化铺路；运行手感待用户手动试玩验收。
