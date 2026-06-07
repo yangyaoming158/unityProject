@@ -62,6 +62,18 @@ namespace Game.Core
             sr.color = Color.white;
         }
 
+        // 按元素返回对应表现色（技能生成物爆炸特效染色用；None→白）
+        public Color GetElementColor(ElementType element)
+        {
+            switch (element)
+            {
+                case ElementType.Ice: return _chillColor;
+                case ElementType.Fire: return _burnColor;
+                case ElementType.Lightning: return _electrifyColor;
+                default: return Color.white;
+            }
+        }
+
         // 清掉所有 VFX（颜色/材质复位），感电触发链式电击时调用
         public void StopAllVfx()
         {

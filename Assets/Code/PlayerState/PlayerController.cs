@@ -28,6 +28,7 @@ namespace Game.Player
         public bool DashPressed => _frameInput.Dash;
         public bool AttackPressed => _frameInput.Attack;
         public bool CounterPressed => _frameInput.Counter;
+        public bool SkillCastPressed => _frameInput.Skill;   // §11：R 键施放技能
         public bool IsGrounded => _grounded;
         public bool IsWallSliding => _isAgainstWall;
         public bool IsWallJumpLocked => _wallJumpLockoutTime > 0;
@@ -110,6 +111,7 @@ namespace Game.Player
                 JumpHeld = Input.GetButton("Jump") || Input.GetKey(KeyCode.C),
                 Attack = Input.GetMouseButtonDown(0),
                 Counter = Input.GetMouseButtonDown(1),
+                Skill = Input.GetKeyDown(KeyCode.R),
                 Move = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")),
             };
 
@@ -330,6 +332,7 @@ namespace Game.Player
         public bool Dash;
         public bool Attack;
         public bool Counter;
+        public bool Skill;
         public Vector2 Move;
     }
 }

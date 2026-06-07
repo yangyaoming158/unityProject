@@ -105,6 +105,17 @@ namespace Game.Core
             return true;
         }
 
+        // 当前血量百分比（0..1）。生命回溯（Shard_TeleportHpRewind）记录/恢复用。
+        public float GetHealthPercent() => maxHealth > 0f ? health / maxHealth : 0f;
+
+        // 把血量设为最大生命的指定百分比（钳制）。生命回溯恢复用。
+        public void SetHealthToPercent(float percent)
+        {
+            if (isDead) return;
+            health = Mathf.Clamp(maxHealth * percent, 0f, maxHealth);
+            UpdateHealthBar();
+        }
+
         // 供异常状态（灼烧/感电）直接扣血：跳过闪避/护甲/击退，纯生命损失
         public void TakeStatusDamage(float damage)
         {

@@ -17,6 +17,8 @@ namespace Game.Player
             Core.StartDashEffect();
             // 2. 初始化计时器
             _dashTimer = Core._stats.DashDuration; // 假设你在 Stats 里加了这个变量
+            // 3. §11：冲刺起步技能效果（已解锁 Dash 的碎片/残影升级时生成；未解锁则空操作）
+            player.skillManager?.dash?.OnStartEffect();
         }
 
         public override void LogicUpdate()
@@ -51,6 +53,8 @@ namespace Game.Player
         public override void Exit()
         {
             base.Exit();
+            // §11：冲刺落点技能效果（仅 ...AndArrival 升级会触发；未解锁则空操作）
+            player.skillManager?.dash?.OnEndEffect();
             // 1. 关闭冲刺标记并开始冷却
             Core.StopDashEffect();
             // 3. 关键：重置刚体速度，防止冲刺的巨大惯性带入下一个状态

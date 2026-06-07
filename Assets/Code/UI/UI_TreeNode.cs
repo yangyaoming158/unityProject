@@ -40,6 +40,13 @@ namespace Game.UI
             UpdateIconColor(GetColorByHex(lockedColorHex));
         }
 
+        private void Start()
+        {
+            // 开局默认解锁（如基础冲刺；建议这类节点 cost=0 以免扣点）
+            if (skillData != null && skillData.unlockedByDefault && !isUnlocked)
+                Unlock();
+        }
+
         public void Refund()
         {
             isUnlocked = false;
@@ -48,7 +55,11 @@ namespace Game.UI
 
             if (skillTree != null && skillData != null) skillTree.AddSkillPoints(skillData.cost);
             if (connectHandler != null) connectHandler.UnlockConnectionImage(false);
-            // TODO §11：通知 Player_SkillManager 取消该技能
+
+            // 通知 Player_SkillManager 取消该技能（未实现的技能类型返回 null，安全跳过）
+            var skill = (skillTree != null && skillTree.skillManager != null && skillData != null)
+                ? skillTree.skillManager.GetSkillByType(skillData.skillType) : null;
+            if (skill != null) skill.ResetSkillUpgrade();
         }
 
         private void Unlock()
@@ -59,7 +70,11 @@ namespace Game.UI
 
             if (skillTree != null && skillData != null) skillTree.RemoveSkillPoints(skillData.cost);
             if (connectHandler != null) connectHandler.UnlockConnectionImage(true);
-            // TODO §11：通知 Player_SkillManager 按 skillData.skillType 启用技能
+
+            // 通知 Player_SkillManager 按 skillData.skillType 启用技能（未实现类型返回 null，安全跳过）
+            var skill = (skillTree != null && skillTree.skillManager != null && skillData != null)
+                ? skillTree.skillManager.GetSkillByType(skillData.skillType) : null;
+            if (skill != null) skill.SetSkillUpgrade(skillData.upgradeData);
         }
 
         private bool CanBeUnlocked()

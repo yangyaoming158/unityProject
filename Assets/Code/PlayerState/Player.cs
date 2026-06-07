@@ -26,6 +26,7 @@ namespace Game.Player
         // --- 新增：持有核心组件的引用 ---
         public PlayerController CoreController { get; private set; }
         public AnimatorController AnimController { get; private set; }
+        public Player_SkillManager skillManager { get; private set; }  // §11 技能中枢（挂在 Player 根上）
 
         #endregion
 
@@ -47,6 +48,7 @@ namespace Game.Player
             // --- 新增：获取核心组件 ---
             CoreController = GetComponent<PlayerController>();
             AnimController = GetComponentInChildren<AnimatorController>();
+            skillManager = GetComponent<Player_SkillManager>();
 
             // 初始化所有状态
             idleState = new Player_IdleState(this, stateMachine, AnimParam.Grounded);
@@ -71,7 +73,14 @@ namespace Game.Player
         {
             CoreController.GatherInput(); // gather input before states read it (same-frame)
             base.Update();
+
+            // §11：R 键施放时间碎片技能（未解锁/冷却中时 TryUseSkill 内部自判，空操作）
+            if (CoreController.SkillCastPressed)
+                skillManager?.shard?.TryUseSkill();
         }
+
+        // §11：技能传送（生命回溯/传送碎片）直接设位置
+        public void TeleportPlayer(Vector3 position) => transform.position = position;
 
         protected override void FixedUpdate()
         {

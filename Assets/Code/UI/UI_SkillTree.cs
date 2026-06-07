@@ -12,6 +12,14 @@ namespace Game.UI
         [SerializeField] private UI_TreeConnectHandler[] parentNodes;  // 根节点（连线递归起点）
         [SerializeField] private TextMeshProUGUI pointsText;           // 剩余技能点显示（可空）
 
+        // 玩家技能中枢（§11）：节点解锁/退还时经它定位技能。场景里可空（无玩家时节点解锁仅记账）
+        public Game.Player.Player_SkillManager skillManager { get; private set; }
+
+        private void Awake()
+        {
+            skillManager = FindAnyObjectByType<Game.Player.Player_SkillManager>();
+        }
+
         private void Start()
         {
             UpdateAllConnections();

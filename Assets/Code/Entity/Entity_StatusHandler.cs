@@ -42,6 +42,24 @@ namespace Game.Core
             return _currentEffect == ElementType.None;
         }
 
+        /// <summary>
+        /// 统一入口（§11.8）：按主元素 + 攻击携带的 <see cref="ElementalEffectData"/> 施加对应异常状态。
+        /// 技能投射物（SkillObject_Base）与日后迁移后的普攻共用此路径。
+        /// </summary>
+        public void ApplyStatusEffect(ElementType element, ElementalEffectData effectData)
+        {
+            if (effectData == null) return;
+
+            if (element == ElementType.Ice && CanBeApplied(ElementType.Ice))
+                ApplyChillEffect(effectData.chillDuration, effectData.chillSlowMultiplier);
+
+            if (element == ElementType.Fire && CanBeApplied(ElementType.Fire))
+                ApplyBurnEffect(effectData.burnDuration, effectData.totalBurnDamage);
+
+            if (element == ElementType.Lightning && CanBeApplied(ElementType.Lightning))
+                ApplyElectrifyEffect(effectData.shockDuration, effectData.shockDamage, effectData.shockCharge);
+        }
+
         // ---------------- 冰冻：减速（时长被冰抗削减） ----------------
         public void ApplyChillEffect(float duration, float slowMultiplier)
         {

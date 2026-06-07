@@ -66,8 +66,9 @@ namespace Game.Core
 
         /// <summary>
         /// 物理伤害（含力量加成与暴击 roll）。命中端用，受击端再过护甲。
+        /// scaleFactor 给普攻/技能各自缩放（§11.8 由 DamageScaleData.physical 提供）。
         /// </summary>
-        public float GetPhysicalDamage(out bool isCrit)
+        public float GetPhysicalDamage(out bool isCrit, float scaleFactor = 1f)
         {
             float baseDamage = damage.GetValue() + strength.GetValue();          // 力量 → 物理
             float chance = critChance.GetValue() + agility.GetValue() * 0.3f;    // 敏捷 → 暴击率
@@ -76,8 +77,14 @@ namespace Game.Core
             isCrit = Random.Range(0f, 100f) < chance;
             float final = baseDamage;
             if (isCrit) final *= power;
-            return Mathf.Max(final, 0f);
+            return Mathf.Max(final * scaleFactor, 0f);
         }
+
+        /// <summary>
+        /// 组装本次攻击的伤害数据包（物理+元素+暴击+主元素+异常状态参数）。
+        /// 普攻/技能/投射物共用此入口（§11.8）。
+        /// </summary>
+        public AttackData GetAttackData(DamageScaleData scale) => new AttackData(this, scale);
 
         /// <summary>
         /// 元素伤害：取三种元素里数值最高的一种为主元素，另两种各贡献一半，再加智力加成。
