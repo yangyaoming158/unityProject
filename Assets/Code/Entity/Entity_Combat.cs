@@ -68,15 +68,12 @@ namespace Game.Core
             // 下面是你原本的攻击逻辑
             // --------------------------------------------------
 
-            // 本次攻击的伤害：有属性则走属性（含力量/暴击/元素），否则回退到 damage 字段
-            float physicalDamage = damage;
-            float elementalDamage = 0f;
-            ElementType element = ElementType.None;
-            if (_stats != null)
-            {
-                physicalDamage = _stats.GetPhysicalDamage(out _);
-                elementalDamage = _stats.GetElementalDamage(out element, BasicAttackElementalScale);
-            }
+            // 本次普攻的伤害数据包（属性 × 普攻缩放，§11.8 统一路径，与技能/投射物共用）；
+            // 无属性实体回退到 damage 字段。
+            AttackData attackData = _stats != null ? _stats.GetAttackData(BasicAttackScale()) : null;
+            float physicalDamage = attackData != null ? attackData.physicalDamage : damage;
+            float elementalDamage = attackData != null ? attackData.elementalDamage : 0f;
+            ElementType element = attackData != null ? attackData.element : ElementType.None;
 
             var detectedColliders = GetDetectedCollider();
             List<IDamagable> hitTargets = new List<IDamagable>(); // 去重键改为 IDamagable（敌人/玩家的 Entity_Health 与箱子的 Chest 都是 IDamagable）
@@ -92,9 +89,12 @@ namespace Game.Core
                 hitTargets.Add(damagable);
                 bool gotHit = damagable.TakeDamage(physicalDamage, elementalDamage, element, transform);
 
-                // 命中且带元素 → 施加对应异常状态（闪避/未命中不触发）
-                if (gotHit && element != ElementType.None)
-                    ApplyStatusEffect(targetCollider.transform, element);
+                // 命中且带元素 → 施加对应异常状态（统一走 effectData；闪避/未命中不触发）
+                if (gotHit && element != ElementType.None && attackData != null)
+                {
+                    var handler = targetCollider.GetComponent<Entity_StatusHandler>();
+                    if (handler != null) handler.ApplyStatusEffect(element, attackData.effectData);
+                }
 
                 // 命中且配了打击特效 → 在目标处爆发一组随机偏移特效（动态打击感；闪避/未命中不触发）
                 if (gotHit && _onHitTargetVfx != null)
@@ -102,27 +102,20 @@ namespace Game.Core
             }
         }
 
-        // 按命中元素给目标施加 冰冻 / 灼烧 / 感电（目标需挂 Entity_StatusHandler）
-        public void ApplyStatusEffect(Transform target, ElementType element)
+        // 普攻缩放：把现有调参字段打包成 DamageScaleData（§11.8 与旧管线数值等价）。
+        // 技能/装备各自传自己的 DamageScaleData，统一经 Entity_Stats.GetAttackData 取伤害与异常状态参数。
+        private DamageScaleData BasicAttackScale() => new DamageScaleData
         {
-            var handler = target.GetComponent<Entity_StatusHandler>();
-            if (handler == null) return;
-
-            if (element == ElementType.Ice && handler.CanBeApplied(ElementType.Ice))
-                handler.ApplyChillEffect(_statusDefaultDuration, _chillSlowMultiplier);
-
-            if (element == ElementType.Fire && handler.CanBeApplied(ElementType.Fire))
-            {
-                float fireDamage = (_stats != null ? _stats.fireDamage.GetValue() : 0f) * _fireScale;
-                handler.ApplyBurnEffect(_statusDefaultDuration, fireDamage);
-            }
-
-            if (element == ElementType.Lightning && handler.CanBeApplied(ElementType.Lightning))
-            {
-                float lightningDamage = (_stats != null ? _stats.lightningDamage.GetValue() : 0f) * _lightningScale;
-                handler.ApplyElectrifyEffect(_statusDefaultDuration, lightningDamage, _electrifyChargeBuildUp);
-            }
-        }
+            physical = 1f,
+            elemental = BasicAttackElementalScale,
+            chillDuration = _statusDefaultDuration,
+            chillSlowMultiplier = _chillSlowMultiplier,
+            burnDuration = _statusDefaultDuration,
+            burnDamageScale = _fireScale,
+            shockDuration = _statusDefaultDuration,
+            shockDamageScale = _lightningScale,
+            shockCharge = _electrifyChargeBuildUp,
+        };
 
         // 命中目标处爆发 N 个随机偏移/朝向/缩放的一次性打击特效（VFX_SpriteSheetPlayer 播完自毁）。
         private IEnumerator SpawnHitBurst(Vector3 center)

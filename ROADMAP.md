@@ -57,17 +57,18 @@
 - [x] 10.8 清理 + 验证（编译 0 报错、EditMode 13/13、用户试玩 hover/解锁/分支互斥）
   > 中央 UI 宿主 `UI_Root`（对齐教程 `UI`）；新建屏幕空间 Canvas+EventSystem；首次引入 TextMeshPro。技能**实际效果留 §11**（脚本内 `// TODO §11` + `SkillType` 占位）；技能点真实获取留 §15。分 3 commit：C1 脚手架 / C2 提示框+连线+解锁+美化 / C3 收尾。
 
-## §11 核心技能系统  〔未开始〕
-- [ ] 11.1 SkillManager + 冷却
-- [ ] 11.2 解锁系统
-- [ ] 11.3 冲刺技能接入（复用现有 Dash）
-- [ ] 11.4 Shard 技能物体
-- [ ] 11.5 Shard 解锁 + 默认解锁
-- [ ] 11.6 Shard 升级：移动碎片 / 多重施放
-- [ ] 11.7 Shard 升级：传送 / 生命回溯
-- [ ] 11.8 技能伤害与效果缩放（接 §09 属性）
-- [ ] 11.9 时间碎片 + 急速冲刺协同
-- [ ] 11.10 清理 + 验证（+ 回归测试：技能冷却计时 / 解锁前置判定）
+## §11 核心技能系统  〔代码/编辑器完成 2026-06-08，运行手感待最终试玩〕
+- [x] 11.1 SkillManager + 冷却（`Skill_Base` 冷却三件套 + `Player_SkillManager.GetSkillByType` switch）
+- [x] 11.2 解锁系统（`UI_TreeNode.Unlock/Refund` → `SetSkillUpgrade/ResetSkillUpgrade`，null 守卫）
+- [x] 11.3 冲刺技能接入（`Skill_Dash` + `Player_DashState` 起步/落点钩子；不 gate 基础冲刺）
+- [x] 11.4 Shard 技能物体（`SkillObject_Base`/`SkillObject_Shard`；6 帧水晶 idle 循环 + trigger 碰敌爆炸）
+- [x] 11.5 Shard 解锁 + 默认解锁（树两条新分支；Dash 根 `unlockedByDefault`）
+- [x] 11.6 Shard 升级：移动碎片(MoveToEnemy) / 多重施放(Multicast 充能)
+- [x] 11.7 Shard 升级：传送(Teleport) / 生命回溯(TeleportHpRewind)
+- [x] 11.8 技能伤害与效果缩放（`DamageScaleData`/`AttackData`/`ElementalEffectData` + `Entity_Stats.GetAttackData`；普攻管线迁到统一数据包，数值等价）
+- [x] 11.9 时间碎片 + 急速冲刺协同（`Dash_ShardOnStart/AndArrival` 冲刺生成碎片）
+- [x] 11.10 清理 + 验证（编译 0 报错、EditMode 16/16；新增 AttackData/ElementalEffectData 回归测试。冷却用 Time.time、解锁判定在 UI MonoBehaviour，非纯逻辑层故未单测）
+  > 中央 `Player_SkillManager` + `Skill_Base` 继承体系；`SkillType`/`SkillUpgradeType` 枚举 + `GetSkillByType` switch；树经 `SetSkillUpgrade` 驱动技能升级档。R 键施放碎片。**clone-on-dash（Dash_Clone*）与 Time Echo 分支留 §12**（`Skill_Dash.CreateClone` stub + `GetSkillByType(TimeEcho)` 返回 null）。附带补了冲刺拖影 `Entity_VFX.DoImageEchoEffect`（每次冲刺，独立于技能）。分 3 commit：P1+P2代码 `dbf49da` / P2编辑器+修复 `0b7c17a` / P3收尾（本次）。
 
 ## §12 进阶技能与升级  〔未开始〕
 - [ ] 12.1 规划 / 12.2-12.3 投剑状态 + 轨迹
@@ -126,3 +127,4 @@
 - 2026-06-05 §09 补遗（元素拾取 buff + 落雷特效）— 从教程 Graphics/VFX 导入 LightingStrike.png（9 帧切片）；新增 VFX_SpriteSheetPlayer（一次性序列帧播放器，播完自毁）；McpTuningTools 加 Build Lightning Strike VFX（建预制体 VFX_LightningStrike 并自动接到 2 个 Entity_StatusHandler 的 _lightningStrikeVfx）与 Build Elemental Buffs（火/冰/雷三个 Object_Buff，复用药水精灵+染色，各 +8 元素伤害/8s）；玩家元素基线清零（元素来源改由拾取 buff 提供）。编译 0 报错、run_tests 13/13、场景已存，运行手感（拾取触发异常状态 + 落雷位置/朝向）待手动验收 — commit 764dbcc
 - 2026-06-05 Buff 分组互斥 + 落雷自适应身高 — 新增 Entity_BuffHandler（中央托管激活中的 buff：同 buffGroup 互斥替换、空组叠加；以每次施加的实例为 modifier 来源，到期精确移除）；Object_Buff 改为"定义+拾取触发器"（懒挂载 handler、加 buffGroup 字段、拾取后即销毁），修掉元素互不覆盖 + 同名来源串号 + 拾取物销毁导致修饰器泄漏三处隐患；三元素归 "Element" 组、攻速留空组并存；Entity_StatusHandler.FitLightningToTarget 让落雷按被电实体渲染高度自适应（≈1.15×）并水平居中、修正左下轴心偏移。运行手感（元素即时覆盖 + 落雷大小/位置）待手动验收
 - 2026-06-06 §10 技能树系统与 UI — `SkillDataSO` + `Game.UI.{UI_Root,UI_SkillTree,UI_TreeNode,UI_ToolTip,UI_SkillToolTip,UI_TreeConnection,UI_TreeConnectHandler}`；首次引入屏幕空间 Canvas+EventSystem+TextMeshPro；节点/连线([ExecuteAlways] 实时布线)/提示框(art-deco 9-slice 边框)/前置·分支互斥解锁/技能点显示；`K` 开关、运行时默认关闭。技能**实际效果留 §11**。编译 0 报错、run_tests 13/13、hover/解锁/互斥经用户试玩。分 3 commit：C1 `59d88a8` / C2 `35ebd9d` / C3（本次）
+- 2026-06-08 §11 核心技能系统 — `Skill_Base`/`Player_SkillManager` + `SkillType`/`SkillUpgradeType`/`UpgradeData` 枚举；`Skill_Dash`（冲刺生成碎片，clone 留 §12 stub）；`Skill_Shard` + `SkillObject_Base`/`SkillObject_Shard`（常规/移动/多重/传送/生命回溯 5 档，6 帧水晶 idle）；§11.8 引入 `DamageScaleData`/`AttackData`/`ElementalEffectData` + `Entity_Stats.GetAttackData`，普攻管线迁到统一数据包（数值等价）；技能树新增 Dash + TimeShard 两条分支（10 节点）；R 键施放；修复碎片误锁箱子（只锁 `Enemy`）；补冲刺拖影 `DoImageEchoEffect`。编译 0 报错、EditMode 16/16（+3 §11.8 回归测试）。分 3 commit：P1+P2代码 `dbf49da` / P2编辑器+修复 `0b7c17a` / P3收尾（本次）。运行手感待最终试玩验收

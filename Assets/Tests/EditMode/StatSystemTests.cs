@@ -165,5 +165,59 @@ namespace Game.Tests
             Assert.AreEqual(full * 0.6f, scaled, 1e-3f); // 普攻 ×0.6
             Cleanup(s);
         }
+
+        // ---------------- AttackData / ElementalEffectData（§11.8 技能伤害数据包） ----------------
+
+        [Test]
+        public void AttackData_Physical_ScaledByDamageScale()
+        {
+            var s = NewStats();
+            s.strength.SetBaseValue(0f);
+            s.agility.SetBaseValue(0f);
+            s.damage.SetBaseValue(15f);
+            s.critChance.SetBaseValue(0f); // 关掉暴击 → 结果确定
+
+            var data = s.GetAttackData(new DamageScaleData { physical = 2f, elemental = 0f });
+            Assert.AreEqual(30f, data.physicalDamage, 1e-3f); // 15 × 2
+            Assert.IsFalse(data.isCrit);
+            Cleanup(s);
+        }
+
+        [Test]
+        public void AttackData_Elemental_ScaledAndPicksElement()
+        {
+            var s = NewStats();
+            s.intelligence.SetBaseValue(0f);
+            s.fireDamage.SetBaseValue(10f);
+
+            var data = s.GetAttackData(new DamageScaleData { physical = 1f, elemental = 0.6f });
+            Assert.AreEqual(ElementType.Fire, data.element);
+            Assert.AreEqual(6f, data.elementalDamage, 1e-3f); // 10 × 0.6
+            Cleanup(s);
+        }
+
+        [Test]
+        public void ElementalEffectData_BurnShock_ScaleFromStats()
+        {
+            var s = NewStats();
+            s.fireDamage.SetBaseValue(10f);
+            s.lightningDamage.SetBaseValue(4f);
+
+            var scale = new DamageScaleData
+            {
+                burnDamageScale = 0.8f,
+                shockDamageScale = 2.5f,
+                shockCharge = 0.4f,
+                burnDuration = 3f,
+                chillSlowMultiplier = 0.5f,
+            };
+            var effect = new ElementalEffectData(s, scale);
+            Assert.AreEqual(8f, effect.totalBurnDamage, 1e-3f);  // 火 10 × 0.8
+            Assert.AreEqual(10f, effect.shockDamage, 1e-3f);     // 雷 4 × 2.5
+            Assert.AreEqual(0.4f, effect.shockCharge, 1e-4f);
+            Assert.AreEqual(3f, effect.burnDuration, 1e-4f);
+            Assert.AreEqual(0.5f, effect.chillSlowMultiplier, 1e-4f);
+            Cleanup(s);
+        }
     }
 }
