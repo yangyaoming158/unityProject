@@ -24,6 +24,14 @@ namespace Game.Core
         [Tooltip("沿攻击者方向的水平偏移（固定出现位置的微调）")]
         [SerializeField] private float _onHitTowardAttacker = 0.3f;
 
+        [Header("冲刺残影（拖影；仅玩家赋值预制体）")]
+        [Tooltip("残影预制体（带 VFX_ImageEcho；空=不放）")]
+        [SerializeField] private GameObject _imageEchoPrefab;
+        [Range(.01f, .2f)]
+        [Tooltip("每隔多少秒生成一张残影")]
+        [SerializeField] private float _imageEchoInterval = .05f;
+        private Coroutine _imageEchoCo;
+
         public void Awake()
         {
             sr = GetComponentInChildren<SpriteRenderer>();
@@ -60,6 +68,40 @@ namespace Game.Core
                 passed += tick;
             }
             sr.color = Color.white;
+        }
+
+        // 冲刺残影：在 duration 内每隔 _imageEchoInterval 生成一张当前姿态的残影（拖影）。
+        public void DoImageEchoEffect(float duration)
+        {
+            if (_imageEchoPrefab == null) return;
+            if (_imageEchoCo != null) StopCoroutine(_imageEchoCo);
+            _imageEchoCo = StartCoroutine(ImageEchoCo(duration));
+        }
+
+        private IEnumerator ImageEchoCo(float duration)
+        {
+            float passed = 0f;
+            while (passed < duration)
+            {
+                CreateImageEcho();
+                yield return new WaitForSeconds(_imageEchoInterval);
+                passed += _imageEchoInterval;
+            }
+        }
+
+        private void CreateImageEcho()
+        {
+            if (sr == null) return;
+            // 在精灵当前世界位姿处生成残影，并复制朝向（玩家用 localScale 翻转，故拷贝 lossyScale）
+            var echo = Instantiate(_imageEchoPrefab, sr.transform.position, sr.transform.rotation);
+            echo.transform.localScale = sr.transform.lossyScale;
+            var echoSr = echo.GetComponentInChildren<SpriteRenderer>();
+            if (echoSr != null)
+            {
+                echoSr.sprite = sr.sprite;
+                echoSr.flipX = sr.flipX;
+                echoSr.sortingOrder = sr.sortingOrder - 1; // 压在玩家之下
+            }
         }
 
         // 按元素返回对应表现色（技能生成物爆炸特效染色用；None→白）

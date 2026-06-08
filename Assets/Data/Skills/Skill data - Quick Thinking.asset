@@ -16,3 +16,18 @@ MonoBehaviour:
   displayName: Quick Thinking
   description: Reduces your skill cooldowns.
   icon: {fileID: -5084268029357557464, guid: 288db54d6909e2a439a6d6e8389d68d1, type: 3}
+  unlockedByDefault: 0
+  skillType: 1
+  upgradeData:
+    upgradeType: 0
+    cooldown: 0
+    damageScaleData:
+      physical: 1
+      elemental: 1
+      chillDuration: 3
+      chillSlowMultiplier: 0.2
+      burnDuration: 3
+      burnDamageScale: 1
+      shockDuration: 3
+      shockDamageScale: 1
+      shockCharge: 0.4

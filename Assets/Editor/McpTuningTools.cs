@@ -1212,6 +1212,283 @@ public static class McpTuningTools
         Debug.Log("[MCP] 技能点标签已建并接线（面板顶部居中）。");
     }
 
+    // ===================== §11 P2：核心技能系统（VFX / 预制体 / 数据 / 树分支） =====================
+    private const string SkillsPrefabDir       = "Assets/Prefabs/Skills";
+    private const string ShardExplosionTexPath = "Assets/Art/VFX/ShardExplosion.png";
+    private const string SkillShardTexPath     = "Assets/Art/VFX/SkillShard.png";
+    private const string ShardExplosionPrefabPath = VfxPrefabDir + "/VFX_ShardExplosion.prefab";
+    private const string ShardObjectPrefabPath    = SkillsPrefabDir + "/SkillObject_Shard.prefab";
+
+    // 建 爆炸序列帧 VFX + 碎片实体预制体（碎片静态用 SkillShard 图集首帧；爆炸用 ShardExplosion 图集）。
+    [MenuItem("Tools/MCP Tuning/§11 - Build Shard VFX + Object Prefab")]
+    public static void BuildShardVfxAndObject()
+    {
+        // 1) 爆炸 VFX：图集子精灵按名字尾数排序 → 一次性序列帧预制体（仿落雷）
+        var ex = new System.Collections.Generic.List<(int order, Sprite sp)>();
+        foreach (var a in AssetDatabase.LoadAllAssetsAtPath(ShardExplosionTexPath))
+            if (a is Sprite sp) ex.Add((TrailingNumber(sp.name), sp));
+        if (ex.Count == 0) { Debug.LogError($"[MCP] 爆炸图集无子精灵：{ShardExplosionTexPath}（确认 Multiple 切片并 Refresh）"); return; }
+        ex.Sort((x, y) => x.order.CompareTo(y.order));
+        var frames = new Sprite[ex.Count];
+        for (int i = 0; i < ex.Count; i++) frames[i] = ex[i].sp;
+
+        var vfxGo = new GameObject("VFX_ShardExplosion", typeof(SpriteRenderer), typeof(VFX_SpriteSheetPlayer));
+        var vsr = vfxGo.GetComponent<SpriteRenderer>();
+        vsr.sprite = frames[0];
+        vsr.sortingOrder = 50;
+        vfxGo.GetComponent<VFX_SpriteSheetPlayer>().SetFrames(frames);
+        EnsureFolder(VfxPrefabDir);
+        var vfxPrefab = PrefabUtility.SaveAsPrefabAsset(vfxGo, ShardExplosionPrefabPath);
+        Object.DestroyImmediate(vfxGo);
+
+        // 2) 碎片外观：取 SkillShard 图集全部子精灵（Crystal_0..5）作循环 idle 动画帧
+        var crystalFrames = new System.Collections.Generic.List<Sprite>();
+        foreach (var a in AssetDatabase.LoadAllAssetsAtPath(SkillShardTexPath))
+            if (a is Sprite sp) crystalFrames.Add(sp);
+        crystalFrames.Sort((x, y) => TrailingNumber(x.name).CompareTo(TrailingNumber(y.name)));
+        if (crystalFrames.Count == 0) { Debug.LogError($"[MCP] shard 精灵缺失：{SkillShardTexPath}"); return; }
+
+        // 3) 敌人层掩码：优先场景敌人的层；退路玩家 Entity_Combat._targetLayer
+        LayerMask enemyMask = ResolveEnemyLayerMask();
+
+        // 4) SkillObject_Shard 预制体（trigger 触发碰敌爆炸；kinematic 刚体保证触发回调稳定）
+        var shardGo = new GameObject("SkillObject_Shard",
+            typeof(SpriteRenderer), typeof(CircleCollider2D), typeof(Rigidbody2D),
+            typeof(VFX_SpriteSheetPlayer), typeof(SkillObject_Shard));
+        var ssr = shardGo.GetComponent<SpriteRenderer>();
+        ssr.sprite = crystalFrames[0];
+        ssr.sortingOrder = 40;
+
+        // 水晶 idle 循环动画：复用序列帧播放器（loop + 不自毁；碎片由爆炸逻辑销毁）
+        var anim = shardGo.GetComponent<VFX_SpriteSheetPlayer>();
+        anim.SetFrames(crystalFrames.ToArray());
+        var soAnim = new SerializedObject(anim);
+        soAnim.FindProperty("destroyOnFinish").boolValue = false;
+        soAnim.FindProperty("loop").boolValue = true;
+        soAnim.FindProperty("frameRate").floatValue = 10f;
+        soAnim.ApplyModifiedProperties();
+
+        var col = shardGo.GetComponent<CircleCollider2D>();
+        col.isTrigger = true;
+        col.radius = 0.3f;
+        var rb = shardGo.GetComponent<Rigidbody2D>();
+        rb.bodyType = RigidbodyType2D.Kinematic;
+        rb.gravityScale = 0f;
+
+        var soShard = new SerializedObject(shardGo.GetComponent<SkillObject_Shard>());
+        soShard.FindProperty("whatIsEnemy").intValue = enemyMask.value;
+        soShard.FindProperty("checkRadius").floatValue = 1.5f;
+        soShard.FindProperty("vfxPrefab").objectReferenceValue = vfxPrefab;
+        soShard.ApplyModifiedProperties();
+
+        EnsureFolder(SkillsPrefabDir);
+        PrefabUtility.SaveAsPrefabAsset(shardGo, ShardObjectPrefabPath);
+        Object.DestroyImmediate(shardGo);
+
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[MCP] 已建 VFX_ShardExplosion({frames.Length} 帧) + SkillObject_Shard 预制体（enemyMask={enemyMask.value}）。");
+    }
+
+    private static LayerMask ResolveEnemyLayerMask()
+    {
+        var enemy = Object.FindFirstObjectByType<Game.Enemy.Enemy>();
+        if (enemy != null) return (LayerMask)(1 << enemy.gameObject.layer);
+        foreach (var c in Object.FindObjectsByType<Entity_Combat>(FindObjectsSortMode.None))
+            if (c.CompareTag("Player"))
+            {
+                var p = new SerializedObject(c).FindProperty("_targetLayer");
+                if (p != null) return (LayerMask)p.intValue;
+            }
+        return LayerMask.GetMask("Enemy");
+    }
+
+    // 把 Player_SkillManager + Skill_Dash/Skill_Shard 子物体挂到 Player 预制体，并接 shardPrefab。
+    [MenuItem("Tools/MCP Tuning/§11 - Attach Skill Manager (Player)")]
+    public static void AttachSkillManager()
+    {
+        var shardPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ShardObjectPrefabPath);
+        if (shardPrefab == null)
+            Debug.LogWarning("[MCP] 未找到 SkillObject_Shard 预制体，请先跑 Build Shard VFX + Object Prefab（shardPrefab 字段将留空）。");
+
+        var root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+        if (root == null) { Debug.LogError($"[MCP] 找不到玩家预制体：{PlayerPrefabPath}"); return; }
+
+        if (root.GetComponent<Game.Player.Player_SkillManager>() == null)
+            root.AddComponent<Game.Player.Player_SkillManager>();
+
+        var dashGo = FindChildByName(root.transform, "Skill_Dash");
+        if (dashGo == null)
+        {
+            dashGo = new GameObject("Skill_Dash");
+            dashGo.transform.SetParent(root.transform, false);
+            dashGo.AddComponent<Skill_Dash>();
+        }
+
+        var shardGo = FindChildByName(root.transform, "Skill_Shard");
+        if (shardGo == null)
+        {
+            shardGo = new GameObject("Skill_Shard");
+            shardGo.transform.SetParent(root.transform, false);
+            shardGo.AddComponent<Skill_Shard>();
+        }
+        if (shardPrefab != null)
+        {
+            var so = new SerializedObject(shardGo.GetComponent<Skill_Shard>());
+            var p = so.FindProperty("shardPrefab");
+            if (p != null) { p.objectReferenceValue = shardPrefab; so.ApplyModifiedProperties(); }
+        }
+
+        PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
+        PrefabUtility.UnloadPrefabContents(root);
+        AssetDatabase.SaveAssets();
+        Debug.Log("[MCP] Player 预制体已挂 Player_SkillManager + Skill_Dash/Skill_Shard 子物体（shardPrefab 已接）。请手动试玩验收。");
+    }
+
+    private static GameObject FindChildByName(Transform parent, string name)
+    {
+        foreach (Transform t in parent) if (t.name == name) return t.gameObject;
+        return null;
+    }
+
+    private const string ImageEchoPrefabPath = VfxPrefabDir + "/VFX_ImageEcho.prefab";
+
+    // 建冲刺残影预制体（VFX_ImageEcho）并接到 Player 的 Entity_VFX._imageEchoPrefab。
+    [MenuItem("Tools/MCP Tuning/§11 - Build Dash Image Echo VFX")]
+    public static void BuildDashImageEcho()
+    {
+        var go = new GameObject("VFX_ImageEcho", typeof(SpriteRenderer), typeof(VFX_ImageEcho));
+        go.GetComponent<SpriteRenderer>().sortingOrder = 5;
+        EnsureFolder(VfxPrefabDir);
+        var prefab = PrefabUtility.SaveAsPrefabAsset(go, ImageEchoPrefabPath);
+        Object.DestroyImmediate(go);
+
+        var root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+        if (root == null) { Debug.LogError($"[MCP] 找不到玩家预制体：{PlayerPrefabPath}"); return; }
+        int wired = SetObjectRef(root, "Entity_VFX", "_imageEchoPrefab", prefab) ? 1 : 0;
+        PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
+        PrefabUtility.UnloadPrefabContents(root);
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[MCP] VFX_ImageEcho 预制体已建并接到 Player.Entity_VFX（{wired}/1）。请手动试玩验收冲刺拖影。");
+    }
+
+    // 种 Dash + TimeShard 两条分支的技能数据，并在技能树上建节点 + 连线 + 前置/互斥。
+    [MenuItem("Tools/MCP Tuning/§11 - Build Skill Branches (Dash + TimeShard)")]
+    public static void BuildSkillBranches()
+    {
+        var tree = Object.FindFirstObjectByType<UI_SkillTree>();
+        if (tree == null) { Debug.LogError("[MCP] 无 UI_SkillTree，先跑 Build Skill Tree (Scaffold + Nodes)"); return; }
+
+        // 判重用新分支独有的名字（不能用 skillType：§10 旧资产 skillType 默认值恰为 Dash）
+        foreach (var n in tree.GetComponentsInChildren<UI_TreeNode>(true))
+            if (n.skillData != null && (n.skillData.displayName == "Moving Shard" || n.skillData.displayName == "Shard on Dash"))
+            { Debug.LogWarning("[MCP] Dash/TimeShard 分支似乎已存在，跳过以免重复（删掉旧节点再跑）。"); return; }
+
+        // 归正 §10 Time Echo 分支资产的 skillType（字段后加，旧资产默认成了 Dash）→ TimeEcho（留 §12）
+        string[] echoNames = { "Healing Wisp", "Cleanse", "Quick Thinking", "Time Echo", "Timeless Attack" };
+        foreach (var n in tree.GetComponentsInChildren<UI_TreeNode>(true))
+            if (n.skillData != null && System.Array.IndexOf(echoNames, n.skillData.displayName) >= 0
+                && n.skillData.skillType != SkillType.TimeEcho)
+            { n.skillData.skillType = SkillType.TimeEcho; EditorUtility.SetDirty(n.skillData); }
+
+        var panel = tree.GetComponent<RectTransform>();
+
+        var icons = new System.Collections.Generic.List<Sprite>();
+        foreach (var a in AssetDatabase.LoadAllAssetsAtPath(SkillIconsPath))
+            if (a is Sprite sp) icons.Add(sp);
+        icons.Sort((x, y) => string.CompareOrdinal(x.name, y.name));
+
+        // 顺序均为 [root, 左子, 右子, 左孙(挂左子下), 右孙(挂右子下)]
+        var dashDefs = new (string name, string desc, SkillUpgradeType up, bool def, int cost)[]
+        {
+            ("Dash",              "Quick dash to avoid damage.",                       SkillUpgradeType.Dash,                        true,  0),
+            ("Shard on Dash",     "Dashing spawns a time shard on start.",             SkillUpgradeType.Dash_ShardOnStart,           false, 1),
+            ("Echo on Dash",      "Dashing spawns a time echo on start (§12).",        SkillUpgradeType.Dash_CloneOnStart,           false, 1),
+            ("Shard on Dash+",    "Spawn a shard on dash start AND arrival.",          SkillUpgradeType.Dash_ShardOnStartAndArrival, false, 1),
+            ("Echo on Dash+",     "Spawn an echo on dash start AND arrival (§12).",    SkillUpgradeType.Dash_CloneOnStartAndArrival, false, 1),
+        };
+        var shardDefs = new (string name, string desc, SkillUpgradeType up, bool def, int cost)[]
+        {
+            ("Shard",         "Cast a time shard that explodes on contact or timeout.", SkillUpgradeType.Shard,                 false, 1),
+            ("Moving Shard",  "The shard flies toward the nearest enemy.",              SkillUpgradeType.Shard_MoveToEnemy,     false, 1),
+            ("Teleport Shard","Cast once to place, again to swap places with it.",      SkillUpgradeType.Shard_Teleport,        false, 1),
+            ("Multicast",     "Store multiple shard charges and cast in a row.",        SkillUpgradeType.Shard_Multicast,       false, 1),
+            ("HP Rewind",     "Swapping restores HP% to when the shard was cast.",      SkillUpgradeType.Shard_TeleportHpRewind,false, 1),
+        };
+
+        var dashSkills  = SeedBranchAssets("Dash",      SkillType.Dash,      dashDefs,  icons);
+        var shardSkills = SeedBranchAssets("TimeShard", SkillType.TimeShard, shardDefs, icons);
+
+        var dashNodes  = BuildBranch(panel, dashSkills,  new Vector2(-620, 300));
+        var shardNodes = BuildBranch(panel, shardSkills, new Vector2( 620, 300));
+
+        // 追加两条分支的根到 parentNodes（保留已有 TimeEcho 根）
+        var soTree = new SerializedObject(tree);
+        var p = soTree.FindProperty("parentNodes");
+        var roots = new System.Collections.Generic.List<Object>();
+        for (int i = 0; i < p.arraySize; i++) roots.Add(p.GetArrayElementAtIndex(i).objectReferenceValue);
+        void AddRoot(UI_TreeNode n) { var h = n.GetComponent<UI_TreeConnectHandler>(); if (!roots.Contains(h)) roots.Add(h); }
+        AddRoot(dashNodes[0]); AddRoot(shardNodes[0]);
+        p.arraySize = roots.Count;
+        for (int i = 0; i < roots.Count; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = roots[i];
+        soTree.ApplyModifiedProperties();
+
+        Canvas.ForceUpdateCanvases();
+        dashNodes[0].GetComponent<UI_TreeConnectHandler>().UpdateAllConnections();
+        shardNodes[0].GetComponent<UI_TreeConnectHandler>().UpdateAllConnections();
+
+        EditorUtility.SetDirty(tree);
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] Dash + TimeShard 两条分支已建（各 5 节点 + 连线 + 前置/互斥）。Dash 根默认解锁。");
+    }
+
+    // 种一条分支的 5 个 SkillDataSO（非破坏式），返回与 BuildBranch 同序的数组。
+    private static SkillDataSO[] SeedBranchAssets(string sub, SkillType type,
+        (string name, string desc, SkillUpgradeType up, bool def, int cost)[] defs,
+        System.Collections.Generic.List<Sprite> icons)
+    {
+        EnsureFolder(SkillDataDir + "/" + sub);
+        var res = new SkillDataSO[defs.Length];
+        for (int i = 0; i < defs.Length; i++)
+        {
+            string path = $"{SkillDataDir}/{sub}/Skill data - {defs[i].name}.asset";
+            var so = LoadOrCreate<SkillDataSO>(path);
+            so.displayName = defs[i].name;
+            so.description = defs[i].desc;
+            so.cost = defs[i].cost;
+            so.unlockedByDefault = defs[i].def;
+            so.skillType = type;
+            so.upgradeData = new UpgradeData { upgradeType = defs[i].up, cooldown = 1f, damageScaleData = new DamageScaleData() };
+            so.icon = icons.Count > 0 ? icons[(i * 7) % icons.Count] : null;
+            EditorUtility.SetDirty(so);
+            res[i] = so;
+        }
+        AssetDatabase.SaveAssets();
+        return res;
+    }
+
+    // 在面板上建一条标准 5 节点分支（根→左/右子→各 1 孙），含连线与前置/互斥，返回节点数组。
+    private static UI_TreeNode[] BuildBranch(RectTransform panel, SkillDataSO[] s, Vector2 rootPos)
+    {
+        var nodes = new UI_TreeNode[5];
+        for (int i = 0; i < 5; i++)
+            nodes[i] = CreateTreeNode(panel, s[i]).GetComponent<UI_TreeNode>();
+
+        LinkParent(nodes[0], new[] { (nodes[1], NodeDirectionType.DownLeft), (nodes[2], NodeDirectionType.DownRight) });
+        LinkParent(nodes[1], new[] { (nodes[3], NodeDirectionType.Down) });
+        LinkParent(nodes[2], new[] { (nodes[4], NodeDirectionType.Down) });
+
+        nodes[0].GetComponent<RectTransform>().anchoredPosition = rootPos;
+
+        var empty = new UI_TreeNode[0];
+        nodes[0].neededNodes = empty;             nodes[0].conflictNodes = empty;
+        nodes[1].neededNodes = new[] { nodes[0] };nodes[1].conflictNodes = new[] { nodes[2] };
+        nodes[2].neededNodes = new[] { nodes[0] };nodes[2].conflictNodes = new[] { nodes[1] };
+        nodes[3].neededNodes = new[] { nodes[1] };nodes[3].conflictNodes = empty;
+        nodes[4].neededNodes = new[] { nodes[2] };nodes[4].conflictNodes = empty;
+        foreach (var n in nodes) EditorUtility.SetDirty(n);
+        return nodes;
+    }
+
     private static void EnsureFolder(string folder)
     {
         if (AssetDatabase.IsValidFolder(folder)) return;

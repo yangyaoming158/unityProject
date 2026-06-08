@@ -31,6 +31,61 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6481115744434902082}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2429090916433664853
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1133338268448694274}
+  - component: {fileID: 751461915025140234}
+  m_Layer: 0
+  m_Name: Skill_Shard
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1133338268448694274
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2429090916433664853}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6481115744434902082}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &751461915025140234
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2429090916433664853}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3242f75a94363624181976386b8ba0b6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  skillType: 0
+  upgradeType: 0
+  cooldown: 0
+  shardPrefab: {fileID: 8720184540980914364, guid: 3248296ac162e8a43a3eb4d5f40136b5, type: 3}
+  detonateTime: 2
+  shardSpeed: 7
+  maxCharges: 3
+  currentCharges: 0
+  isRecharging: 0
+  shardExistDuration: 10
+  savedHealthPercent: 0
 --- !u!1 &3330277666886287659
 GameObject:
   m_ObjectHideFlags: 0
@@ -179,6 +234,53 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 05952a4d1775683458de1037696cd9a3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!1 &4734381001721449784
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8888797015947286349}
+  - component: {fileID: 6217527964893004162}
+  m_Layer: 0
+  m_Name: Skill_Dash
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8888797015947286349
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4734381001721449784}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6481115744434902082}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6217527964893004162
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4734381001721449784}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 877534ecddcf9624abe12832e230ccc8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  skillType: 0
+  upgradeType: 0
+  cooldown: 0
 --- !u!1 &5064068231968521451
 GameObject:
   m_ObjectHideFlags: 0
@@ -309,6 +411,7 @@ GameObject:
   - component: {fileID: 5191137944191350219}
   - component: {fileID: 4245087899415332857}
   - component: {fileID: 7017119574677392665}
+  - component: {fileID: 5312998912520318482}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -332,6 +435,8 @@ Transform:
   - {fileID: 6967109835822564017}
   - {fileID: 494966321012661070}
   - {fileID: 5154266319341053437}
+  - {fileID: 8888797015947286349}
+  - {fileID: 1133338268448694274}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!70 &4855211340105882215
@@ -475,6 +580,8 @@ MonoBehaviour:
   _electrifyColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
   _onHitVfx: {fileID: 461330453383397614, guid: b748fff7caeab584fb449d07c352b14d, type: 3}
   _onHitTowardAttacker: 0.3
+  _imageEchoPrefab: {fileID: 2642913539034148390, guid: 7e0e1e40bef64a349b54229c6b4da1ad, type: 3}
+  _imageEchoInterval: 0.05
 --- !u!114 &7921863518795093577
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -578,6 +685,18 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 69302b6ee953717478455613960b8b4b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &5312998912520318482
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5956535996003145083}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc9339bfe747b7e438288f0a878ab68a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
 --- !u!1 &6365526287399666161

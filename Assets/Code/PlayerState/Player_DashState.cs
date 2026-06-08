@@ -19,6 +19,8 @@ namespace Game.Player
             _dashTimer = Core._stats.DashDuration; // 假设你在 Stats 里加了这个变量
             // 3. §11：冲刺起步技能效果（已解锁 Dash 的碎片/残影升级时生成；未解锁则空操作）
             player.skillManager?.dash?.OnStartEffect();
+            // 4. 冲刺拖影（视觉，每次冲刺都放；对齐教程 DoImageEchoEffect）
+            player.GetComponent<Entity_VFX>()?.DoImageEchoEffect(Core._stats.DashDuration);
         }
 
         public override void LogicUpdate()

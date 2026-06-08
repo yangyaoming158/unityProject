@@ -45,6 +45,9 @@ namespace Game.Skills
 
             foreach (var enemy in EnemiesAround(transform, 10f))
             {
+                // 只锁定真正的敌人：箱子(Chest)等也是 IDamagable 且同图层，会被 OverlapCircle 命中，须排除
+                if (enemy.GetComponentInParent<Game.Enemy.Enemy>() == null) continue;
+
                 float distance = Vector2.Distance(transform.position, enemy.transform.position);
                 if (distance < closestDistance)
                 {
