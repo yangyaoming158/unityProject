@@ -27,12 +27,17 @@ namespace Game.UI
             // 旧版 Input（对齐项目输入风格）：K 开关技能树
             if (Input.GetKeyDown(KeyCode.K))
                 ToggleSkillTreeUI();
+            // ESC：仅在技能树打开时关闭它（K 开 / ESC 关，更顺手）
+            else if (Input.GetKeyDown(KeyCode.Escape) && skillTreeEnabled)
+                SetSkillTreeUI(false);
         }
 
-        public void ToggleSkillTreeUI()
+        public void ToggleSkillTreeUI() => SetSkillTreeUI(!skillTreeEnabled);
+
+        private void SetSkillTreeUI(bool enabled)
         {
-            skillTreeEnabled = !skillTreeEnabled;
-            if (skillTree != null) skillTree.gameObject.SetActive(skillTreeEnabled);
+            skillTreeEnabled = enabled;
+            if (skillTree != null) skillTree.gameObject.SetActive(enabled);
             if (skillToolTip != null) skillToolTip.ShowToolTip(false, null);
         }
     }
