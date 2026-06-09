@@ -10,6 +10,7 @@ namespace Game.Skills
     public class SkillObject_SwordBounce : SkillObject_Sword
     {
         private float bounceSpeed = 15f;
+        [SerializeField] private float bounceSearchRadius = 6f;  // 弹跳寻敌半径（原 10 太大，缩小到 6）
         private int bounceCount;
 
         private Collider2D[] enemyTargets;
@@ -61,13 +62,13 @@ namespace Game.Skills
             if (!BlocksSword(collision)) return;
             if (enemyTargets == null)
             {
-                enemyTargets = EnemiesAround(transform, 10f);
+                enemyTargets = EnemiesAround(transform, bounceSearchRadius);
                 if (rb != null) rb.simulated = false;
             }
 
             DamageEnemiesInRadius(transform, 1f);
 
-            if (enemyTargets.Length <= 1 || bounceCount == 0)
+            if (GetAliveTargets().Count <= 1 || bounceCount == 0)  // 按"真敌人"计数（已排除箱子）
                 GetSwordBackToPlayer();
             else
                 nextTarget = GetNextTarget();
@@ -107,7 +108,8 @@ namespace Game.Skills
             List<Transform> aliveTargets = new List<Transform>();
             foreach (var enemy in enemyTargets)
             {
-                if (enemy != null)
+                // 只锁真正的敌人：箱子(Chest)等也在敌人层且 IDamagable，须排除（否则剑会锁定到箱子）
+                if (enemy != null && enemy.GetComponentInParent<Game.Enemy.Enemy>() != null)
                     aliveTargets.Add(enemy.transform);
             }
             return aliveTargets;
