@@ -234,6 +234,70 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 05952a4d1775683458de1037696cd9a3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!1 &4377366807861096557
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8250320687387474356}
+  - component: {fileID: 4470167163715883245}
+  m_Layer: 0
+  m_Name: Skill_SwordThrow
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8250320687387474356
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4377366807861096557}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6481115744434902082}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4470167163715883245
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4377366807861096557}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7ca1e16df1b23a345a711a60cc6930aa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  skillType: 0
+  upgradeType: 0
+  cooldown: 0
+  swordPrefab: {fileID: 2851578745879816603, guid: 7ece577021cf5c6429c84835e0a9f7da, type: 3}
+  regularThrowPower: 5
+  pierceSwordPrefab: {fileID: 3846423094846003479, guid: a36fb092a4db94a4d85656de72497d49, type: 3}
+  amountToPierce: 2
+  pierceThrowPower: 5
+  spinSwordPrefab: {fileID: 7737646833602297960, guid: d915cd4a8ebfafa4b8a81b03492eb038, type: 3}
+  maxDistance: 5
+  attacksPerSecond: 6
+  maxSpinDuration: 3
+  spinThrowPower: 5
+  bounceSwordPrefab: {fileID: 3790528907606906444, guid: 0d865e4077f58d1419a1f2140e66804f, type: 3}
+  bounceCount: 5
+  bounceSpeed: 12
+  bounceThrowPower: 5
+  predictionDot: {fileID: 8789738538154022618, guid: 684b0f0ce4f79a841bccd62338ecd29b, type: 3}
+  numberOfDots: 20
+  spaceBetweenDots: 0.05
 --- !u!1 &4734381001721449784
 GameObject:
   m_ObjectHideFlags: 0
@@ -437,6 +501,7 @@ Transform:
   - {fileID: 5154266319341053437}
   - {fileID: 8888797015947286349}
   - {fileID: 1133338268448694274}
+  - {fileID: 8250320687387474356}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!70 &4855211340105882215

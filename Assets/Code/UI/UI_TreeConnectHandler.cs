@@ -46,6 +46,9 @@ namespace Game.UI
 
         public void UpdateConnections()
         {
+            // 叶子节点（无子连线）合法：未 Configure 时数组为 null，直接跳过避免 NRE
+            if (connectionDetails == null || connections == null) return;
+
             for (int i = 0; i < connectionDetails.Length; i++)
             {
                 var detail = connectionDetails[i];

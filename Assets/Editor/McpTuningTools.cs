@@ -1509,6 +1509,201 @@ public static class McpTuningTools
         return asset;
     }
 
+    // ============================ §12 投剑 SwordThrow ============================
+    private const string Sword1TexPath           = "Assets/Art/VFX/sword_1.png";
+    private const string SwordRegularPrefabPath  = SkillsPrefabDir + "/SkillObject_SwordRegular.prefab";
+    private const string SwordPiercePrefabPath   = SkillsPrefabDir + "/SkillObject_SwordPierce.prefab";
+    private const string SwordSpinPrefabPath      = SkillsPrefabDir + "/SkillObject_SwordSpin.prefab";
+    private const string SwordBouncePrefabPath    = SkillsPrefabDir + "/SkillObject_SwordBounce.prefab";
+    private const string TrajectoryDotPrefabPath = SkillsPrefabDir + "/SkillObject_TrajectoryDot.prefab";
+
+    // 建 4 个投剑实体预制体（常规/穿刺/旋转/弹跳）+ 轨迹预测点预制体。
+    [MenuItem("Tools/MCP Tuning/§12 - Build Sword Prefabs + Trajectory Dot")]
+    public static void BuildSwordPrefabsAndDot()
+    {
+        Sprite swordSprite = null;
+        foreach (var a in AssetDatabase.LoadAllAssetsAtPath(Sword1TexPath))
+            if (a is Sprite sp) { swordSprite = sp; break; }
+        if (swordSprite == null)
+            Debug.LogWarning($"[MCP] 未找到剑精灵 {Sword1TexPath}（先把 sword_1.png+meta 拷到 Assets/Art/VFX/ 并 Refresh）；剑预制体将无图。");
+
+        LayerMask enemyMask = ResolveEnemyLayerMask();
+        EnsureFolder(SkillsPrefabDir);
+
+        BuildOneSword<SkillObject_Sword>("SkillObject_SwordRegular", SwordRegularPrefabPath, swordSprite, enemyMask);
+        BuildOneSword<SkillObject_SwordPierce>("SkillObject_SwordPierce", SwordPiercePrefabPath, swordSprite, enemyMask);
+        BuildOneSword<SkillObject_SwordSpin>("SkillObject_SwordSpin", SwordSpinPrefabPath, swordSprite, enemyMask);
+        BuildOneSword<SkillObject_SwordBounce>("SkillObject_SwordBounce", SwordBouncePrefabPath, swordSprite, enemyMask);
+
+        BuildTrajectoryDot();
+
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[MCP] 已建 4 个 SkillObject_Sword* 预制体 + 轨迹点预制体（enemyMask={enemyMask.value}）。再跑 §12 - Attach Sword Skill (Player)。");
+    }
+
+    private static void BuildOneSword<T>(string name, string path, Sprite sprite, LayerMask enemyMask) where T : SkillObject_Base
+    {
+        var go = new GameObject(name, typeof(Rigidbody2D), typeof(CircleCollider2D), typeof(T));
+        var rb = go.GetComponent<Rigidbody2D>();
+        rb.bodyType = RigidbodyType2D.Dynamic;
+        rb.gravityScale = 3.5f;
+
+        var col = go.GetComponent<CircleCollider2D>();
+        col.isTrigger = true;
+        col.radius = 0.3f;
+
+        // 图形子物体：放大剑身，并旋转使刀锋朝 transform.right（飞行方向）。方向若反请改 z 符号。
+        var gfx = new GameObject("Graphics", typeof(SpriteRenderer));
+        gfx.transform.SetParent(go.transform, false);
+        gfx.transform.localEulerAngles = new Vector3(0, 0, -90f);
+        gfx.transform.localScale = Vector3.one * 4f;
+        var sr = gfx.GetComponent<SpriteRenderer>();
+        sr.sprite = sprite;
+        sr.sortingOrder = 35;
+
+        var so = new SerializedObject(go.GetComponent<T>());
+        so.FindProperty("whatIsEnemy").intValue = enemyMask.value;
+        so.FindProperty("checkRadius").floatValue = 1f;
+        so.ApplyModifiedProperties();
+
+        PrefabUtility.SaveAsPrefabAsset(go, path);
+        Object.DestroyImmediate(go);
+    }
+
+    private static void BuildTrajectoryDot()
+    {
+        var go = new GameObject("SkillObject_TrajectoryDot", typeof(SpriteRenderer));
+        go.transform.localScale = Vector3.one * 0.2f;
+        var sr = go.GetComponent<SpriteRenderer>();
+        sr.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+        sr.color = new Color(0.85f, 0.8f, 0.8f, 0.7f);
+        sr.sortingOrder = 30;
+        PrefabUtility.SaveAsPrefabAsset(go, TrajectoryDotPrefabPath);
+        Object.DestroyImmediate(go);
+    }
+
+    // 给 Player 预制体加 Skill_SwordThrow 子物体并接好 4 剑 + 轨迹点预制体。
+    [MenuItem("Tools/MCP Tuning/§12 - Attach Sword Skill (Player)")]
+    public static void AttachSwordSkill()
+    {
+        var swordRegular = AssetDatabase.LoadAssetAtPath<GameObject>(SwordRegularPrefabPath);
+        var swordPierce  = AssetDatabase.LoadAssetAtPath<GameObject>(SwordPiercePrefabPath);
+        var swordSpin    = AssetDatabase.LoadAssetAtPath<GameObject>(SwordSpinPrefabPath);
+        var swordBounce  = AssetDatabase.LoadAssetAtPath<GameObject>(SwordBouncePrefabPath);
+        var dot          = AssetDatabase.LoadAssetAtPath<GameObject>(TrajectoryDotPrefabPath);
+        if (swordRegular == null || dot == null)
+            Debug.LogWarning("[MCP] 剑/轨迹点预制体缺失，请先跑 §12 - Build Sword Prefabs + Trajectory Dot（缺的字段将留空）。");
+
+        var root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+        if (root == null) { Debug.LogError($"[MCP] 找不到玩家预制体：{PlayerPrefabPath}"); return; }
+
+        if (root.GetComponent<Game.Player.Player_SkillManager>() == null)
+            root.AddComponent<Game.Player.Player_SkillManager>();
+
+        var swordGo = FindChildByName(root.transform, "Skill_SwordThrow");
+        if (swordGo == null)
+        {
+            swordGo = new GameObject("Skill_SwordThrow");
+            swordGo.transform.SetParent(root.transform, false);
+            swordGo.AddComponent<Skill_SwordThrow>();
+        }
+
+        var so = new SerializedObject(swordGo.GetComponent<Skill_SwordThrow>());
+        void Set(string field, Object val) { var p = so.FindProperty(field); if (p != null) p.objectReferenceValue = val; }
+        Set("swordPrefab", swordRegular);
+        Set("pierceSwordPrefab", swordPierce);
+        Set("spinSwordPrefab", swordSpin);
+        Set("bounceSwordPrefab", swordBounce);
+        Set("predictionDot", dot);
+        so.ApplyModifiedProperties();
+
+        PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
+        PrefabUtility.UnloadPrefabContents(root);
+        AssetDatabase.SaveAssets();
+        Debug.Log("[MCP] Player 预制体已挂 Skill_SwordThrow 子物体并接好 4 剑 + 轨迹点预制体。请手动试玩验收。");
+    }
+
+    // 种 SwordThrow 分支（基础 + 穿刺/旋转/弹跳 三互斥变体）并在技能树上建节点 + 连线 + 前置/互斥。
+    [MenuItem("Tools/MCP Tuning/§12 - Build Sword Branch")]
+    public static void BuildSwordBranch()
+    {
+        var tree = Object.FindFirstObjectByType<UI_SkillTree>();
+        if (tree == null) { Debug.LogError("[MCP] 无 UI_SkillTree，先跑 Build Skill Tree (Scaffold + Nodes)"); return; }
+
+        // 幂等：先删掉已存在的 SwordThrow 分支节点（便于重跑），其在 parentNodes 中的句柄随后按 null 过滤
+        string[] swordNames = { "Sword Throw", "Pierce Sword", "Spin Sword", "Bounce Sword" };
+        foreach (var n in tree.GetComponentsInChildren<UI_TreeNode>(true))
+            if (n.skillData != null && System.Array.IndexOf(swordNames, n.skillData.displayName) >= 0)
+                Object.DestroyImmediate(n.gameObject);
+
+        var panel = tree.GetComponent<RectTransform>();
+
+        var icons = new System.Collections.Generic.List<Sprite>();
+        foreach (var a in AssetDatabase.LoadAllAssetsAtPath(SkillIconsPath))
+            if (a is Sprite sp) icons.Add(sp);
+        icons.Sort((x, y) => string.CompareOrdinal(x.name, y.name));
+
+        var defs = new (string name, string desc, SkillUpgradeType up, bool def, int cost)[]
+        {
+            ("Sword Throw",  "Aim and throw a sword to damage enemies from range.", SkillUpgradeType.SwordThrow,        false, 1),
+            ("Pierce Sword", "The sword pierces through several enemies.",          SkillUpgradeType.SwordThrow_Pierce, false, 1),
+            ("Spin Sword",   "The sword spins at range like a chainsaw.",           SkillUpgradeType.SwordThrow_Spin,   false, 1),
+            ("Bounce Sword", "The sword bounces between nearby enemies.",           SkillUpgradeType.SwordThrow_Bounce, false, 1),
+        };
+
+        var skills = SeedBranchAssets("SwordThrow", SkillType.SwordThrow, defs, icons);
+        var nodes  = BuildVariantBranch(panel, skills, new Vector2(-620, -240));
+
+        var soTree = new SerializedObject(tree);
+        var p = soTree.FindProperty("parentNodes");
+        var roots = new System.Collections.Generic.List<Object>();
+        for (int i = 0; i < p.arraySize; i++)
+        {
+            var r = p.GetArrayElementAtIndex(i).objectReferenceValue;
+            if (r != null) roots.Add(r);   // 过滤被删节点留下的空句柄
+        }
+        var h = nodes[0].GetComponent<UI_TreeConnectHandler>();
+        if (!roots.Contains(h)) roots.Add(h);
+        p.arraySize = roots.Count;
+        for (int i = 0; i < roots.Count; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = roots[i];
+        soTree.ApplyModifiedProperties();
+
+        Canvas.ForceUpdateCanvases();
+        nodes[0].GetComponent<UI_TreeConnectHandler>().UpdateAllConnections();
+
+        EditorUtility.SetDirty(tree);
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] SwordThrow 分支已建（基础 + 穿刺/旋转/弹跳 三互斥变体）。如与其他分支重叠，可在编辑器拖动根节点。");
+    }
+
+    // 一根 + N-1 互斥子节点的分支（基础技能 → 多个升级变体，全部需要根且互相互斥）。
+    private static UI_TreeNode[] BuildVariantBranch(RectTransform panel, SkillDataSO[] s, Vector2 rootPos)
+    {
+        int count = s.Length;
+        var nodes = new UI_TreeNode[count];
+        for (int i = 0; i < count; i++)
+            nodes[i] = CreateTreeNode(panel, s[i]).GetComponent<UI_TreeNode>();
+
+        var dirs = new[] { NodeDirectionType.DownLeft, NodeDirectionType.Down, NodeDirectionType.DownRight };
+        var links = new System.Collections.Generic.List<(UI_TreeNode, NodeDirectionType)>();
+        for (int i = 1; i < count; i++) links.Add((nodes[i], dirs[(i - 1) % dirs.Length]));
+        LinkParent(nodes[0], links.ToArray());
+
+        nodes[0].GetComponent<RectTransform>().anchoredPosition = rootPos;
+
+        var empty = new UI_TreeNode[0];
+        nodes[0].neededNodes = empty; nodes[0].conflictNodes = empty;
+        for (int i = 1; i < count; i++)
+        {
+            nodes[i].neededNodes = new[] { nodes[0] };
+            var conflicts = new System.Collections.Generic.List<UI_TreeNode>();
+            for (int j = 1; j < count; j++) if (j != i) conflicts.Add(nodes[j]);
+            nodes[i].conflictNodes = conflicts.ToArray();
+        }
+        foreach (var nd in nodes) EditorUtility.SetDirty(nd);
+        return nodes;
+    }
+
     // --------------------------- Animator dumps ----------------------------
 
     [MenuItem("Tools/MCP Tuning/Dump Animator (Player)")]
