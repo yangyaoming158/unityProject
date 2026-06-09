@@ -90,6 +90,12 @@ namespace Game.Enemy
             base.Awake();
             Core = GetComponent<PhysicCore>();
             if (Core == null) Debug.LogError("Enemy 物体上缺少 PhysicCore 组件！");
+
+            // 取消敌人之间的物理碰撞：两个相向移动的敌人（一个巡逻、一个冲向玩家）会顶在一起原地抖动，
+            // 互相穿过更顺滑。只关闭 同层 自碰撞；玩家攻击/技能锁敌走 OverlapCircle 层掩码、敌×地/敌×玩家
+            // 为不同层对，均不受影响（全局开关，幂等，每个敌人调用一次无害）。
+            Physics2D.IgnoreLayerCollision(gameObject.layer, gameObject.layer, true);
+
             BuildStates();
         }
 
