@@ -18,6 +18,15 @@ namespace Game.Skills
         protected DamageScaleData damageScaleData;    // 本技能的缩放
         protected ElementType usedElement;            // 上次命中使用的主元素（用于爆炸 VFX 染色）
 
+        protected Rigidbody2D rb;                     // §12：投射物（剑等）的刚体；无则为 null
+        protected Animator anim;                      // §12：生成物自带动画（旋转剑/残影）；无则为 null
+
+        protected virtual void Awake()
+        {
+            rb = GetComponent<Rigidbody2D>();
+            anim = GetComponentInChildren<Animator>();
+        }
+
         protected void DamageEnemiesInRadius(Transform t, float radius)
         {
             foreach (var target in EnemiesAround(t, radius))

@@ -9,6 +9,8 @@ namespace Game.Skills
     {
         Dash,
         TimeEcho,
-        TimeShard
+        TimeShard,
+        SwordThrow,        // §12 投剑
+        DomainExpansion    // §12 领域展开
     }
 }

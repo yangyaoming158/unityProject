@@ -20,6 +20,7 @@ namespace Game.Player
         public Player_JumpAttackState jumpAttackState { get; private set; }
         public Player_CounterAttackState counterAttackState { get; private set; }
         public Player_DeadState deadState { get; private set; }
+        public Player_SwordThrowState swordThrowState { get; private set; }  // §12 投剑瞄准态
         #endregion
 
         #region Core Components
@@ -61,6 +62,7 @@ namespace Game.Player
             jumpAttackState = new Player_JumpAttackState(this, stateMachine, AnimParam.JumpAttack);
             deadState = new Player_DeadState(this, stateMachine, AnimParam.Dead);
             counterAttackState = new Player_CounterAttackState(this, stateMachine, AnimParam.CounterAttack);
+            swordThrowState = new Player_SwordThrowState(this, stateMachine, AnimParam.SwordThrow);
         }
 
         protected override void Start()
@@ -77,6 +79,12 @@ namespace Game.Player
             // §11：R 键施放时间碎片技能（未解锁/冷却中时 TryUseSkill 内部自判，空操作）
             if (CoreController.SkillCastPressed)
                 skillManager?.shard?.TryUseSkill();
+
+            // §12：Q 键进入投剑瞄准态（已有飞剑/未解锁/冷却时 CanUseSkill 内部自判并召回飞剑）
+            if (CoreController.SwordAimPressed
+                && skillManager != null && skillManager.swordThrow != null
+                && skillManager.swordThrow.CanUseSkill())
+                stateMachine.ChangeState(swordThrowState);
         }
 
         // §11：技能传送（生命回溯/传送碎片）直接设位置

@@ -46,7 +46,7 @@ namespace Game.Skills
             upgradeType = SkillUpgradeType.None;
         }
 
-        public bool CanUseSkill()
+        public virtual bool CanUseSkill()
         {
             if (upgradeType == SkillUpgradeType.None)
                 return false;

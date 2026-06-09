@@ -29,6 +29,10 @@ namespace Game.Player
         public bool AttackPressed => _frameInput.Attack;
         public bool CounterPressed => _frameInput.Counter;
         public bool SkillCastPressed => _frameInput.Skill;   // §11：R 键施放技能
+        public bool SwordAimPressed => _frameInput.SwordAim;                  // §12：Q 进入投剑瞄准
+        public bool SwordThrowConfirmPressed => _frameInput.SwordThrowConfirm; // §12：左键/松开 Q 确认投出
+        public bool DomainCastPressed => _frameInput.DomainCast;              // §12：F 释放领域
+        public Vector2 AimWorldPosition => _frameInput.AimWorld;              // §12：鼠标世界坐标（瞄准）
         public bool IsGrounded => _grounded;
         public bool IsWallSliding => _isAgainstWall;
         public bool IsWallJumpLocked => _wallJumpLockoutTime > 0;
@@ -112,6 +116,10 @@ namespace Game.Player
                 Attack = Input.GetMouseButtonDown(0),
                 Counter = Input.GetMouseButtonDown(1),
                 Skill = Input.GetKeyDown(KeyCode.R),
+                SwordAim = Input.GetKeyDown(KeyCode.Q),
+                SwordThrowConfirm = Input.GetMouseButtonDown(0) || Input.GetKeyUp(KeyCode.Q),
+                DomainCast = Input.GetKeyDown(KeyCode.F),
+                AimWorld = ComputeAimWorld(),
                 Move = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")),
             };
 
@@ -126,6 +134,15 @@ namespace Game.Player
                 _jumpToConsume = true;
                 _timeJumpWasPressed = _time;
             }
+        }
+
+        // §12：鼠标屏幕坐标 → 世界坐标（投剑瞄准方向）。无主相机时回退到玩家位置。
+        private Vector2 ComputeAimWorld()
+        {
+            var cam = Camera.main;
+            if (cam == null) return transform.position;
+            Vector3 w = cam.ScreenToWorldPoint(Input.mousePosition);
+            return new Vector2(w.x, w.y);
         }
         #endregion
 
@@ -333,6 +350,10 @@ namespace Game.Player
         public bool Attack;
         public bool Counter;
         public bool Skill;
+        public bool SwordAim;          // §12 Q：进入投剑瞄准
+        public bool SwordThrowConfirm; // §12 左键/松开 Q：确认投出
+        public bool DomainCast;        // §12 F：释放领域
+        public Vector2 AimWorld;       // §12 鼠标世界坐标
         public Vector2 Move;
     }
 }
