@@ -1714,6 +1714,77 @@ public static class McpTuningTools
         return nodes;
     }
 
+    // 用普攻第一段的前摇帧建「投掷剑」动画，并在 Player.controller 加 SwordThrow 状态/参数/转换。
+    // 只取 windup 帧（不含挥砍/命中），对齐用户要的"投掷前摇"。
+    [MenuItem("Tools/MCP Tuning/§12 - Build SwordThrow Animation (Player)")]
+    public static void BuildSwordThrowAnimation()
+    {
+        const string srcPath  = "Assets/animations/PlayerAnimations/PlayerBasicAttack_1.anim";
+        const string clipPath = "Assets/animations/PlayerAnimations/PlayerThrowSword.anim";
+        const string ctrlPath = "Assets/animations/Player.controller";
+        const int windupFrames = 4;   // 普攻1的前 4 帧 = 抬剑前摇（命中事件在第 5 帧）
+
+        var src = AssetDatabase.LoadAssetAtPath<AnimationClip>(srcPath);
+        if (src == null) { Debug.LogError($"[MCP] 找不到 {srcPath}"); return; }
+
+        // 取 basicAttack_1 的 m_Sprite PPtr 曲线，截前 windupFrames 帧
+        var bindings = AnimationUtility.GetObjectReferenceCurveBindings(src);
+        EditorCurveBinding spriteBinding = default;
+        bool found = false;
+        foreach (var b in bindings)
+            if (b.propertyName == "m_Sprite") { spriteBinding = b; found = true; break; }
+        if (!found) { Debug.LogError("[MCP] basicAttack_1 无 m_Sprite 曲线"); return; }
+
+        var keys = AnimationUtility.GetObjectReferenceCurve(src, spriteBinding);
+        int n = Mathf.Min(windupFrames, keys.Length);
+        var newKeys = new ObjectReferenceKeyframe[n];
+        for (int i = 0; i < n; i++)
+            newKeys[i] = new ObjectReferenceKeyframe { time = i / 16f, value = keys[i].value };
+
+        var clip = new AnimationClip { frameRate = 16 };
+        AnimationUtility.SetObjectReferenceCurve(clip, spriteBinding, newKeys);
+        var cs = AnimationUtility.GetAnimationClipSettings(clip);
+        cs.loopTime = false;
+        AnimationUtility.SetAnimationClipSettings(clip, cs);
+
+        if (AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath) != null) AssetDatabase.DeleteAsset(clipPath);
+        AssetDatabase.CreateAsset(clip, clipPath);
+
+        // 写入 Player.controller（全限定，避免被项目自身的 AnimatorController MonoBehaviour 遮蔽）
+        var ctrl = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(ctrlPath);
+        if (ctrl == null) { Debug.LogError($"[MCP] 找不到 {ctrlPath}"); return; }
+
+        bool hasParam = false;
+        foreach (var pr in ctrl.parameters) if (pr.name == AnimParam.SwordThrow) hasParam = true;
+        if (!hasParam) ctrl.AddParameter(AnimParam.SwordThrow, AnimatorControllerParameterType.Bool);
+
+        var sm = ctrl.layers[0].stateMachine;
+        UnityEditor.Animations.AnimatorState state = null;
+        foreach (var s in sm.states) if (s.state.name == "SwordThrow") state = s.state;
+        if (state == null) state = sm.AddState("SwordThrow");
+        state.motion = clip;
+
+        // 幂等：清掉旧的 AnyState→SwordThrow 与 SwordThrow 出向转换
+        foreach (var t in new System.Collections.Generic.List<UnityEditor.Animations.AnimatorStateTransition>(sm.anyStateTransitions))
+            if (t.destinationState == state) sm.RemoveAnyStateTransition(t);
+        foreach (var t in new System.Collections.Generic.List<UnityEditor.Animations.AnimatorStateTransition>(state.transitions))
+            state.RemoveTransition(t);
+
+        // AnyState → SwordThrow（SwordThrow==true）
+        var toThrow = sm.AddAnyStateTransition(state);
+        toThrow.AddCondition(AnimatorConditionMode.If, 0, AnimParam.SwordThrow);
+        toThrow.hasExitTime = false; toThrow.duration = 0.05f; toThrow.canTransitionToSelf = false;
+
+        // SwordThrow → Exit（SwordThrow==false）→ 回默认态
+        var toExit = state.AddExitTransition();
+        toExit.AddCondition(AnimatorConditionMode.IfNot, 0, AnimParam.SwordThrow);
+        toExit.hasExitTime = false; toExit.duration = 0.05f;
+
+        EditorUtility.SetDirty(ctrl);
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[MCP] PlayerThrowSword（{n} 帧前摇）+ SwordThrow 状态/参数/转换 已加入 Player.controller。请手动试玩验收投掷动作。");
+    }
+
     // --------------------------- Animator dumps ----------------------------
 
     [MenuItem("Tools/MCP Tuning/Dump Animator (Player)")]
