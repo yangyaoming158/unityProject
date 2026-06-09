@@ -58,6 +58,7 @@ namespace Game.Skills
 
         protected override void OnTriggerEnter2D(Collider2D collision)
         {
+            if (!BlocksSword(collision)) return;
             if (enemyTargets == null)
             {
                 enemyTargets = EnemiesAround(transform, 10f);

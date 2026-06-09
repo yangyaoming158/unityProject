@@ -50,6 +50,7 @@ namespace Game.Skills
 
         protected override void OnTriggerEnter2D(Collider2D collision)
         {
+            if (!BlocksSword(collision)) return;
             if (rb != null) rb.simulated = false;
         }
     }

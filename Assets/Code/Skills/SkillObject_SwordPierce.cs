@@ -17,7 +17,10 @@ namespace Game.Skills
 
         protected override void OnTriggerEnter2D(Collider2D collision)
         {
-            bool groundHit = collision.gameObject.layer == LayerMask.NameToLayer("Ground");
+            if (!BlocksSword(collision)) return;
+
+            // 实体地形（非触发器且非敌人）→ 停；敌人 → 穿刺计数
+            bool groundHit = collision.isTrigger == false && collision.GetComponentInParent<Game.Enemy.Enemy>() == null;
 
             if (amountToPierce <= 0 || groundHit)
             {

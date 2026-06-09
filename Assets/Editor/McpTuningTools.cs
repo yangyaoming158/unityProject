@@ -1511,6 +1511,7 @@ public static class McpTuningTools
 
     // ============================ §12 投剑 SwordThrow ============================
     private const string Sword1TexPath           = "Assets/Art/VFX/sword_1.png";
+    private const string Sword2TexPath           = "Assets/Art/VFX/sword_2.png";
     private const string SwordRegularPrefabPath  = SkillsPrefabDir + "/SkillObject_SwordRegular.prefab";
     private const string SwordPiercePrefabPath   = SkillsPrefabDir + "/SkillObject_SwordPierce.prefab";
     private const string SwordSpinPrefabPath      = SkillsPrefabDir + "/SkillObject_SwordSpin.prefab";
@@ -1521,11 +1522,20 @@ public static class McpTuningTools
     [MenuItem("Tools/MCP Tuning/§12 - Build Sword Prefabs + Trajectory Dot")]
     public static void BuildSwordPrefabsAndDot()
     {
-        Sprite swordSprite = null;
-        foreach (var a in AssetDatabase.LoadAllAssetsAtPath(Sword1TexPath))
-            if (a is Sprite sp) { swordSprite = sp; break; }
+        // 用 sword_2（更长的剑），并确保以 单精灵·居中轴点 导入（旋转/对齐自然，避免角轴点导致偏移）
+        var swordTi = AssetImporter.GetAtPath(Sword2TexPath) as TextureImporter;
+        if (swordTi != null && swordTi.spriteImportMode != SpriteImportMode.Single)
+        {
+            swordTi.spriteImportMode = SpriteImportMode.Single;
+            var tset = new TextureImporterSettings();
+            swordTi.ReadTextureSettings(tset);
+            tset.spriteAlignment = (int)SpriteAlignment.Center;
+            swordTi.SetTextureSettings(tset);
+            swordTi.SaveAndReimport();
+        }
+        Sprite swordSprite = AssetDatabase.LoadAssetAtPath<Sprite>(Sword2TexPath);
         if (swordSprite == null)
-            Debug.LogWarning($"[MCP] 未找到剑精灵 {Sword1TexPath}（先把 sword_1.png+meta 拷到 Assets/Art/VFX/ 并 Refresh）；剑预制体将无图。");
+            Debug.LogWarning($"[MCP] 未找到剑精灵 {Sword2TexPath}；剑预制体将无图。");
 
         LayerMask enemyMask = ResolveEnemyLayerMask();
         EnsureFolder(SkillsPrefabDir);

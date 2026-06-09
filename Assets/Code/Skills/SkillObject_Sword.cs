@@ -53,8 +53,18 @@ namespace Game.Skills
 
         protected virtual void OnTriggerEnter2D(Collider2D collision)
         {
+            if (!BlocksSword(collision)) return;   // 玩家自身/触发体不挡剑，避免出手即卡停
             StopSword(collision);
             DamageEnemiesInRadius(transform, 1f);
+        }
+
+        // 只被 敌人 或 实体地形(非触发器) 挡下；玩家与触发体（拾取/边界等）让剑穿过继续飞，
+        // 这样剑能走完抛物线、受重力下落、插中敌人/地面才停（修复出手即卡在空中）。
+        protected bool BlocksSword(Collider2D collision)
+        {
+            if (collision.CompareTag("Player")) return false;
+            if (collision.GetComponentInParent<Game.Enemy.Enemy>() != null) return true;
+            return collision.isTrigger == false;
         }
 
         protected void StopSword(Collider2D collision)
