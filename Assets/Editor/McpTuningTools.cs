@@ -1512,6 +1512,8 @@ public static class McpTuningTools
     // ============================ §12 投剑 SwordThrow ============================
     private const string Sword1TexPath           = "Assets/Art/VFX/sword_1.png";
     private const string Sword2TexPath           = "Assets/Art/VFX/sword_2.png";
+    private const string SwordControllerPath     = "Assets/animations/Skills/SkillObject_Sword.controller";
+    private const string SwordIdleAnimPath       = "Assets/animations/Skills/skillObjectSwordIdle.anim";
     private const string SwordRegularPrefabPath  = SkillsPrefabDir + "/SkillObject_SwordRegular.prefab";
     private const string SwordPiercePrefabPath   = SkillsPrefabDir + "/SkillObject_SwordPierce.prefab";
     private const string SwordSpinPrefabPath      = SkillsPrefabDir + "/SkillObject_SwordSpin.prefab";
@@ -1522,36 +1524,26 @@ public static class McpTuningTools
     [MenuItem("Tools/MCP Tuning/§12 - Build Sword Prefabs + Trajectory Dot")]
     public static void BuildSwordPrefabsAndDot()
     {
-        // 用 sword_2（更长的剑），并确保以 单精灵·居中轴点 导入（旋转/对齐自然，避免角轴点导致偏移）
-        var swordTi = AssetImporter.GetAtPath(Sword2TexPath) as TextureImporter;
-        if (swordTi != null && swordTi.spriteImportMode != SpriteImportMode.Single)
-        {
-            swordTi.spriteImportMode = SpriteImportMode.Single;
-            var tset = new TextureImporterSettings();
-            swordTi.ReadTextureSettings(tset);
-            tset.spriteAlignment = (int)SpriteAlignment.Center;
-            swordTi.SetTextureSettings(tset);
-            swordTi.SaveAndReimport();
-        }
-        Sprite swordSprite = AssetDatabase.LoadAssetAtPath<Sprite>(Sword2TexPath);
-        if (swordSprite == null)
-            Debug.LogWarning($"[MCP] 未找到剑精灵 {Sword2TexPath}；剑预制体将无图。");
+        // 用教程的剑模型 + 旋转动画控制器（idle 静态剑 / spin 旋转剑，源自 Player_Graphics_Edited）
+        var swordCtrl = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(SwordControllerPath);
+        if (swordCtrl == null)
+            Debug.LogWarning($"[MCP] 未找到剑动画控制器 {SwordControllerPath}（先导入 Player_Graphics_Edited + 剑动画/控制器）；剑将无模型/旋转动画。");
 
         LayerMask enemyMask = ResolveEnemyLayerMask();
         EnsureFolder(SkillsPrefabDir);
 
-        BuildOneSword<SkillObject_Sword>("SkillObject_SwordRegular", SwordRegularPrefabPath, swordSprite, enemyMask);
-        BuildOneSword<SkillObject_SwordPierce>("SkillObject_SwordPierce", SwordPiercePrefabPath, swordSprite, enemyMask);
-        BuildOneSword<SkillObject_SwordSpin>("SkillObject_SwordSpin", SwordSpinPrefabPath, swordSprite, enemyMask);
-        BuildOneSword<SkillObject_SwordBounce>("SkillObject_SwordBounce", SwordBouncePrefabPath, swordSprite, enemyMask);
+        BuildOneSword<SkillObject_Sword>("SkillObject_SwordRegular", SwordRegularPrefabPath, swordCtrl, enemyMask);
+        BuildOneSword<SkillObject_SwordPierce>("SkillObject_SwordPierce", SwordPiercePrefabPath, swordCtrl, enemyMask);
+        BuildOneSword<SkillObject_SwordSpin>("SkillObject_SwordSpin", SwordSpinPrefabPath, swordCtrl, enemyMask);
+        BuildOneSword<SkillObject_SwordBounce>("SkillObject_SwordBounce", SwordBouncePrefabPath, swordCtrl, enemyMask);
 
         BuildTrajectoryDot();
 
         AssetDatabase.SaveAssets();
-        Debug.Log($"[MCP] 已建 4 个 SkillObject_Sword* 预制体 + 轨迹点预制体（enemyMask={enemyMask.value}）。再跑 §12 - Attach Sword Skill (Player)。");
+        Debug.Log($"[MCP] 已用教程剑模型 + 旋转动画控制器重建 4 个剑预制体 + 轨迹点（enemyMask={enemyMask.value}）。再跑 §12 - Attach Sword Skill (Player)。");
     }
 
-    private static void BuildOneSword<T>(string name, string path, Sprite sprite, LayerMask enemyMask) where T : SkillObject_Base
+    private static void BuildOneSword<T>(string name, string path, UnityEditor.Animations.AnimatorController swordCtrl, LayerMask enemyMask) where T : SkillObject_Base
     {
         var go = new GameObject(name, typeof(Rigidbody2D), typeof(CircleCollider2D), typeof(T));
         var rb = go.GetComponent<Rigidbody2D>();
@@ -1562,14 +1554,15 @@ public static class McpTuningTools
         col.isTrigger = true;
         col.radius = 0.3f;
 
-        // 图形子物体：放大剑身，并旋转使刀锋朝 transform.right（飞行方向）。方向若反请改 z 符号。
-        var gfx = new GameObject("Graphics", typeof(SpriteRenderer));
+        // 图形/动画子物体：旋转 135° 使刀锋朝 transform.right（飞行方向）；自带 Animator
+        // （idle 静态剑 / spin 旋转剑），由 SkillObject_SwordSpin/Bounce 的 anim?.SetTrigger("spin") 驱动。对齐教程剑预制体。
+        var gfx = new GameObject("Animator", typeof(SpriteRenderer), typeof(Animator));
         gfx.transform.SetParent(go.transform, false);
-        gfx.transform.localEulerAngles = new Vector3(0, 0, -90f);
-        gfx.transform.localScale = Vector3.one * 4f;
+        gfx.transform.localEulerAngles = new Vector3(0, 0, 135f);
         var sr = gfx.GetComponent<SpriteRenderer>();
-        sr.sprite = sprite;
         sr.sortingOrder = 35;
+        sr.sprite = FirstSpriteOf(SwordIdleAnimPath);   // 编辑期预览（运行时由动画驱动）
+        gfx.GetComponent<Animator>().runtimeAnimatorController = swordCtrl;
 
         var so = new SerializedObject(go.GetComponent<T>());
         so.FindProperty("whatIsEnemy").intValue = enemyMask.value;
@@ -1578,6 +1571,20 @@ public static class McpTuningTools
 
         PrefabUtility.SaveAsPrefabAsset(go, path);
         Object.DestroyImmediate(go);
+    }
+
+    // 取某序列帧动画的首帧 Sprite（给剑预制体一个编辑期预览图；运行时由 Animator 驱动）。
+    private static Sprite FirstSpriteOf(string clipPath)
+    {
+        var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
+        if (clip == null) return null;
+        foreach (var b in AnimationUtility.GetObjectReferenceCurveBindings(clip))
+            if (b.propertyName == "m_Sprite")
+            {
+                var keys = AnimationUtility.GetObjectReferenceCurve(clip, b);
+                if (keys != null && keys.Length > 0) return keys[0].value as Sprite;
+            }
+        return null;
     }
 
     private static void BuildTrajectoryDot()
