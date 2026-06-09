@@ -23,6 +23,12 @@ namespace Game.Enemy
         [SerializeField] private float _playerCheckDistance = 10;
         private float _attackDistance = 2;
 
+        [Header("Separation (避免敌人重叠堆叠)")]
+        [Tooltip("关闭敌人间物理碰撞后，用此分离行为防止它们完全重叠：检测到附近同类则水平推开")]
+        [SerializeField] private bool _enableSeparation = true;
+        [SerializeField] private float _separationRadius = 0.8f;  // 多近算"挤在一起"（约身宽）
+        [SerializeField] private float _separationSpeed = 2f;     // 分离的水平推速（随距离衰减）
+
         #endregion
 
         #region Components
@@ -112,6 +118,34 @@ namespace Game.Enemy
         public void StopX()
         {
             SetVelocityX(0);
+        }
+
+        // 分离行为：敌人间已取消物理碰撞（防相向抖动），改用此法防止它们完全重叠堆成一个。
+        // 检测半径内的其它敌人（排除箱子），按距离衰减的水平推力叠加到当前速度；完全重叠(dx≈0)时
+        // 按实例 ID 定向，保证两个对称叠住的敌人朝相反方向分开。由 Enemy.FixedUpdate 在状态设速之后调用。
+        public void ApplySeparation()
+        {
+            if (!_enableSeparation || _entity.isKnock || !IsGrounded) return;
+
+            var hits = Physics2D.OverlapCircleAll(Rb.position, _separationRadius, 1 << gameObject.layer);
+            float push = 0f;
+            foreach (var h in hits)
+            {
+                var other = h.GetComponentInParent<Enemy>();
+                if (other == null || other.gameObject == gameObject) continue;   // 排除自己 + 非敌人(箱子)
+
+                float dx = Rb.position.x - other.transform.position.x;
+                float dist = Mathf.Abs(dx);
+                float dir = dist < 0.05f
+                    ? (gameObject.GetInstanceID() < other.gameObject.GetInstanceID() ? -1f : 1f)
+                    : Mathf.Sign(dx);
+                float falloff = 1f - Mathf.Clamp01(dist / _separationRadius);     // 越近推力越大
+                push += dir * falloff;
+            }
+
+            if (Mathf.Abs(push) < 0.0001f) return;
+            float sepX = Mathf.Clamp(push, -1f, 1f) * _separationSpeed;
+            Rb.linearVelocity = new Vector2(Rb.linearVelocity.x + sepX, Rb.linearVelocity.y);
         }
 
         /// <summary>

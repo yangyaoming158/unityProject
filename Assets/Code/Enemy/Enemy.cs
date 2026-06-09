@@ -107,6 +107,12 @@ namespace Game.Enemy
             base.Update();
 
         }
+
+        protected override void FixedUpdate()
+        {
+            base.FixedUpdate();          // 先让当前状态设好移动速度
+            Core?.ApplySeparation();     // 再叠加分离推力，防敌人重叠堆成一个
+        }
         private void OnEnable()
         {
             Game.Player.Player.OnPlayerDeath += HandlePlayerDead;
