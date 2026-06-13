@@ -19,8 +19,8 @@ MonoBehaviour:
   unlockedByDefault: 0
   skillType: 1
   upgradeData:
-    upgradeType: 0
-    cooldown: 0
+    upgradeType: 15
+    cooldown: 8
     damageScaleData:
       physical: 1
       elemental: 1

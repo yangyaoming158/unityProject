@@ -173,5 +173,18 @@ namespace Game.Core
             _currentCharge = 0f;
             _vfx?.StopAllVfx();
         }
+
+        /// <summary>
+        /// 清除全部负面异常状态（时间残影净化精灵 <see cref="Game.Skills.SkillUpgradeType.TimeEcho_CleanseWisp"/> 用）：
+        /// 停掉灼烧/感电的 DoT 协程、解除冰冻减速、清空感电蓄能与状态 VFX，重置为无状态。
+        /// </summary>
+        public void RemoveAllNegativeEffects()
+        {
+            StopAllCoroutines();        // 停 ChillCo/BurnCo/ElectrifyCo（本组件只跑状态协程）
+            _entity?.StopSlowDown();    // 冰冻减速立即还原（减速协程在 Entity 上，不在本组件）
+            _currentEffect = ElementType.None;
+            _currentCharge = 0f;
+            _vfx?.StopAllVfx();
+        }
     }
 }

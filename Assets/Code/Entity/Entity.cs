@@ -90,9 +90,20 @@ namespace Game.Core
             _slowDownCo = StartCoroutine(SlowDownEntityCo(duration, slowMultiplier));
         }
 
+        // 提前解除减速（净化精灵清状态 / 离开减速领域时用）：停掉计时协程并立即还原速度。
+        // 减速协程的还原段在到期才跑，故必须由 RestoreSpeed 钩子显式还原，否则会停在减速态。
+        public virtual void StopSlowDown()
+        {
+            if (_slowDownCo != null) { StopCoroutine(_slowDownCo); _slowDownCo = null; }
+            RestoreSpeed();
+        }
+
         protected virtual IEnumerator SlowDownEntityCo(float duration, float slowMultiplier)
         {
             yield return null;
         }
+
+        // 还原减速（子类把移动控制器倍率与动画速度复位；基类无移动控制器，空实现）
+        protected virtual void RestoreSpeed() { }
     }
 }

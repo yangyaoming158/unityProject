@@ -1792,6 +1792,361 @@ public static class McpTuningTools
         Debug.Log($"[MCP] PlayerThrowSword（{n} 帧前摇）+ SwordThrow 状态/参数/转换 已加入 Player.controller。请手动试玩验收投掷动作。");
     }
 
+    // ============================ §12 时间残影 TimeEcho ============================
+    private const string EchoAnimDir        = "Assets/animations/EchoAnimations";
+    private const string EchoControllerPath = EchoAnimDir + "/SkillObject_TimeEcho.controller";
+    private const string EchoPrefabPath     = SkillsPrefabDir + "/SkillObject_TimeEcho.prefab";
+
+    // 建时间残影：克隆 Animator（idle + 3 段攻击链）+ 残影预制体 + 死亡 VFX（复用碎片爆炸）。
+    // 残影攻击 clip 由玩家 3 段普攻的精灵序列复制而来（加 AttackTrigger/TryTerminate 事件，不污染玩家共享 clip）。
+    [MenuItem("Tools/MCP Tuning/§12 - Build Time Echo Clone")]
+    public static void BuildTimeEchoClone()
+    {
+        LayerMask enemyMask = ResolveEnemyLayerMask();
+        EnsureFolder(EchoAnimDir);
+
+        // 1) 残影攻击动画：复制玩家 3 段普攻的 m_Sprite 曲线 → 残影专属 clip + 攻击/终结事件
+        var attackClips = new AnimationClip[3];
+        for (int i = 0; i < 3; i++)
+            attackClips[i] = BuildEchoAttackClip(
+                $"Assets/animations/PlayerAnimations/PlayerBasicAttack_{i + 1}.anim",
+                $"{EchoAnimDir}/EchoAttack_{i + 1}.anim", i + 1);
+
+        var idleClip = AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/animations/PlayerAnimations/Idle.anim");
+        if (idleClip == null) { Debug.LogError("[MCP] 缺 Idle.anim"); return; }
+
+        // 2) 克隆 Animator：idle(默认) + 3 段攻击链（canAttack 进链，TryTerminate 末帧定生死）
+        var ctrl = BuildEchoController(idleClip, attackClips);
+
+        // 3) 死亡 VFX：复用碎片爆炸序列帧爆发
+        var deathVfx = AssetDatabase.LoadAssetAtPath<GameObject>(ShardExplosionPrefabPath);
+        if (deathVfx == null) Debug.LogWarning("[MCP] 缺 VFX_ShardExplosion，残影死亡无特效（先跑 §11 - Build Shard VFX + Object Prefab）。");
+
+        // 4) 残影预制体
+        BuildEchoPrefab(ctrl, idleClip, deathVfx, enemyMask);
+
+        AssetDatabase.SaveAssets();
+        Debug.Log("[MCP] 时间残影已建：克隆 Animator(idle + 3 段攻击链) + 残影预制体 + 死亡VFX。再跑 §12 - Wire Time Echo Upgrades 与 §12 - Attach Time Echo Skill (Player)。");
+    }
+
+    // 复制某玩家普攻 clip 的精灵序列到残影 clip，并加 AttackTrigger(命中帧) + TryTerminate(index)(末帧) 动画事件。
+    private static AnimationClip BuildEchoAttackClip(string srcPath, string dstPath, int index)
+    {
+        var src = AssetDatabase.LoadAssetAtPath<AnimationClip>(srcPath);
+        if (src == null) { Debug.LogError($"[MCP] 找不到 {srcPath}"); return null; }
+
+        EditorCurveBinding spriteBinding = default; bool found = false;
+        foreach (var b in AnimationUtility.GetObjectReferenceCurveBindings(src))
+            if (b.propertyName == "m_Sprite") { spriteBinding = b; found = true; break; }
+        if (!found) { Debug.LogError($"[MCP] {srcPath} 无 m_Sprite 曲线"); return null; }
+
+        var keys = AnimationUtility.GetObjectReferenceCurve(src, spriteBinding);
+        const float fps = 16f;
+        var newKeys = new ObjectReferenceKeyframe[keys.Length];
+        for (int i = 0; i < keys.Length; i++)
+            newKeys[i] = new ObjectReferenceKeyframe { time = i / fps, value = keys[i].value };
+
+        var clip = new AnimationClip { frameRate = fps };
+        // 残影的 Animator 与 SpriteRenderer 同在"Animator"子物体上 → 绑定路径为空（指向 Animator 自身的 GameObject）
+        var binding = new EditorCurveBinding { path = "", type = typeof(SpriteRenderer), propertyName = "m_Sprite" };
+        AnimationUtility.SetObjectReferenceCurve(clip, binding, newKeys);
+
+        float clipLen = keys.Length / fps;
+        float hitTime = Mathf.Max(0f, clipLen * 0.55f);                 // 命中事件 ≈ 挥砍中段
+        float endTime = Mathf.Max(hitTime + 0.01f, clipLen - 1f / fps); // 终结事件落在末帧
+        AnimationUtility.SetAnimationEvents(clip, new[]
+        {
+            new AnimationEvent { functionName = "AttackTrigger", time = hitTime },
+            new AnimationEvent { functionName = "TryTerminate", time = endTime, intParameter = index },
+        });
+
+        var cs = AnimationUtility.GetAnimationClipSettings(clip);
+        cs.loopTime = false;
+        AnimationUtility.SetAnimationClipSettings(clip, cs);
+
+        if (AssetDatabase.LoadAssetAtPath<AnimationClip>(dstPath) != null) AssetDatabase.DeleteAsset(dstPath);
+        AssetDatabase.CreateAsset(clip, dstPath);
+        return clip;
+    }
+
+    private static UnityEditor.Animations.AnimatorController BuildEchoController(AnimationClip idleClip, AnimationClip[] attackClips)
+    {
+        if (AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(EchoControllerPath) != null)
+            AssetDatabase.DeleteAsset(EchoControllerPath);
+        var ctrl = UnityEditor.Animations.AnimatorController.CreateAnimatorControllerAtPath(EchoControllerPath);
+
+        ctrl.AddParameter(AnimParam.CanAttack, AnimatorControllerParameterType.Bool);
+        ctrl.AddParameter(AnimParam.EchoYVelocity, AnimatorControllerParameterType.Float);
+
+        var sm = ctrl.layers[0].stateMachine;
+
+        var idle = sm.AddState("idle");
+        idle.motion = idleClip;
+        sm.defaultState = idle;
+
+        var a1 = sm.AddState("echoAttack_1"); a1.motion = attackClips[0];
+        var a2 = sm.AddState("echoAttack_2"); a2.motion = attackClips[1];
+        var a3 = sm.AddState("echoAttack_3"); a3.motion = attackClips[2];
+
+        // idle → attack_1（canAttack==true 才进攻击链；不会攻击的残影/精灵恒在 idle 直到计时死亡）
+        var toA1 = idle.AddTransition(a1);
+        toA1.AddCondition(AnimatorConditionMode.If, 0, AnimParam.CanAttack);
+        toA1.hasExitTime = false; toA1.duration = 0.05f;
+
+        // 攻击链自动推进：1→2→3→idle（多重攻击档 TryTerminate(3) 会在 attack_3 末帧先一步结束残影）
+        LinkOnExit(a1, a2);
+        LinkOnExit(a2, a3);
+        LinkOnExit(a3, idle);
+
+        EditorUtility.SetDirty(ctrl);
+        AssetDatabase.SaveAssets();
+        return ctrl;
+    }
+
+    private static void LinkOnExit(UnityEditor.Animations.AnimatorState from, UnityEditor.Animations.AnimatorState to)
+    {
+        var t = from.AddTransition(to);
+        t.hasExitTime = true; t.exitTime = 0.95f; t.duration = 0.05f;
+    }
+
+    private static void BuildEchoPrefab(UnityEditor.Animations.AnimatorController ctrl, AnimationClip idleClip, GameObject deathVfx, LayerMask enemyMask)
+    {
+        var root = new GameObject("SkillObject_TimeEcho",
+            typeof(Rigidbody2D), typeof(CapsuleCollider2D),
+            typeof(SkillObject_TimeEcho), typeof(SkillObject_Health));
+
+        int playerLayer = LayerMask.NameToLayer("Player");
+        if (playerLayer >= 0) root.layer = playerLayer;   // 同 Player 层 → 敌人能侦测/攻击残影（与玩家本体碰撞在代码里 IgnoreCollision）
+        root.tag = "Player";                              // Player 是内置 Tag，恒存在
+
+        var rb = root.GetComponent<Rigidbody2D>();
+        rb.gravityScale = 3.5f;
+        rb.constraints = RigidbodyConstraints2D.FreezeRotation;
+
+        var col = root.GetComponent<CapsuleCollider2D>();
+
+        // 图形子物体：Animator + SpriteRenderer + 攻击事件桥（残影做成淡蓝半透明）
+        var gfx = new GameObject("Animator", typeof(SpriteRenderer), typeof(Animator), typeof(SkillObject_AnimationTriggers));
+        gfx.transform.SetParent(root.transform, false);
+        var sr = gfx.GetComponent<SpriteRenderer>();
+        sr.color = new Color(0.6f, 0.8f, 1f, 0.65f);
+        sr.sprite = FirstSpriteOf("Assets/animations/PlayerAnimations/Idle.anim");
+        gfx.GetComponent<Animator>().runtimeAnimatorController = ctrl;
+
+        // 直接照搬玩家本体的碰撞体(size/offset/direction) + 图形子物体偏移，避免残影穿地/错位
+        // （残影与玩家共用 Player_Graphics 精灵，对齐同一套站位参数最稳）。
+        var playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
+        var pCol = playerPrefab != null ? playerPrefab.GetComponent<CapsuleCollider2D>() : null;
+        if (pCol != null) { col.size = pCol.size; col.offset = pCol.offset; col.direction = pCol.direction; }
+        else { col.size = new Vector2(1f, 1.95f); col.offset = new Vector2(0f, -0.32f); }
+
+        var pSr = playerPrefab != null ? playerPrefab.GetComponentInChildren<SpriteRenderer>(true) : null;
+        if (pSr != null)
+        {
+            gfx.transform.localPosition = pSr.transform.localPosition;
+            gfx.transform.localScale = pSr.transform.localScale;
+            sr.sortingOrder = pSr.sortingOrder - 1; // 略在玩家之下
+        }
+        else sr.sortingOrder = 9;
+
+        // wisp 拖尾：独立子物体（化精灵时开），不在 Animator 子物体下（那个会被关掉）
+        var trailGo = new GameObject("WispTrail", typeof(TrailRenderer));
+        trailGo.transform.SetParent(root.transform, false);
+        var trail = trailGo.GetComponent<TrailRenderer>();
+        trail.time = 0.4f; trail.startWidth = 0.4f; trail.endWidth = 0f;
+        trail.sortingOrder = 8;
+        trail.material = new Material(Shader.Find("Sprites/Default"));
+        trail.startColor = new Color(0.6f, 0.85f, 1f, 0.85f);
+        trail.endColor = new Color(0.6f, 0.85f, 1f, 0f);
+
+        // 攻击检测原点（残影面朝目标，前方 0.6）
+        var tc = new GameObject("TargetCheck");
+        tc.transform.SetParent(root.transform, false);
+        tc.transform.localPosition = new Vector3(0.6f, 0f, 0f);
+
+        var soEcho = new SerializedObject(root.GetComponent<SkillObject_TimeEcho>());
+        soEcho.FindProperty("whatIsEnemy").intValue = enemyMask.value;
+        soEcho.FindProperty("targetCheck").objectReferenceValue = tc.transform;
+        soEcho.FindProperty("checkRadius").floatValue = 1.2f;
+        soEcho.FindProperty("onDeathVfx").objectReferenceValue = deathVfx;
+        soEcho.FindProperty("whatIsGround").intValue = ResolveGroundMask().value;
+        soEcho.ApplyModifiedProperties();
+
+        var soHp = new SerializedObject(root.GetComponent<SkillObject_Health>());
+        var mh = soHp.FindProperty("maxHealth"); if (mh != null) mh.floatValue = 100f;
+        soHp.ApplyModifiedProperties();
+
+        EnsureFolder(SkillsPrefabDir);
+        PrefabUtility.SaveAsPrefabAsset(root, EchoPrefabPath);
+        Object.DestroyImmediate(root);
+    }
+
+    private static LayerMask ResolveGroundMask()
+    {
+        var pc = Object.FindFirstObjectByType<Game.Player.PlayerController>();
+        if (pc != null)
+        {
+            var p = new SerializedObject(pc).FindProperty("groundLayer");
+            if (p != null) return (LayerMask)p.intValue;
+        }
+        int g = LayerMask.NameToLayer("Ground");
+        return g >= 0 ? (LayerMask)(1 << g) : (LayerMask)0;
+    }
+
+    // 把 §10 的 5 个 Time Echo 节点 SkillDataSO 的 upgradeData 重映射到对应升级档（之前全是 None=空操作）。
+    [MenuItem("Tools/MCP Tuning/§12 - Wire Time Echo Upgrades")]
+    public static void WireTimeEchoUpgrades()
+    {
+        var map = new (string name, SkillUpgradeType up)[]
+        {
+            ("Time Echo",       SkillUpgradeType.TimeEcho),              // 基础召唤（不攻击的诱饵）
+            ("Timeless Attack", SkillUpgradeType.TimeEcho_MultiAttack),  // 多段攻击
+            ("Quick Thinking",  SkillUpgradeType.TimeEcho_CooldownWisp), // 化精灵减全技能 CD
+            ("Healing Wisp",    SkillUpgradeType.TimeEcho_HealWisp),     // 化精灵按承伤回血
+            ("Cleanse",         SkillUpgradeType.TimeEcho_CleanseWisp),  // 化精灵额外清负面状态
+        };
+        int n = 0;
+        foreach (var (name, up) in map)
+        {
+            string path = $"{SkillDataDir}/Skill data - {name}.asset";
+            var so = AssetDatabase.LoadAssetAtPath<SkillDataSO>(path);
+            if (so == null) { Debug.LogWarning($"[MCP] 缺 {path}"); continue; }
+            so.skillType = SkillType.TimeEcho;
+            if (so.upgradeData == null) so.upgradeData = new UpgradeData();
+            so.upgradeData.upgradeType = up;
+            if (so.upgradeData.cooldown <= 0f) so.upgradeData.cooldown = 8f;
+            if (so.upgradeData.damageScaleData == null) so.upgradeData.damageScaleData = new DamageScaleData();
+            EditorUtility.SetDirty(so);
+            n++;
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[MCP] 已重映射 {n}/5 个 Time Echo 节点 upgradeData（点树节点即生效，不再空操作）。");
+    }
+
+    // §12 修复：§10 的占位脚手架把 Time Echo 树接反了——根成了 Healing Wisp(治疗)，基础 Time Echo 诱饵反被埋成
+    // 叶子(前置链 Healing Wisp→Cleanse→Time Echo)，导致"想放普通 E 诱饵必须先点治疗"。这里把这棵树重接成
+    // 正常顺序：基础召唤当根 → 左攻击 / 右精灵分支；重设前置(neededNodes)/互斥(conflictNodes) + 重排节点位 +
+    // 重连线，并把 parentNodes 的本树根从 Healing Wisp 换成 Time Echo。目标拓扑：
+    //            Time Echo (根)
+    //           /          \
+    //   Timeless Attack   Healing Wisp
+    //                      /          \
+    //                 Cleanse     Quick Thinking   (末端两精灵互斥)
+    [MenuItem("Tools/MCP Tuning/§12 - Fix Time Echo Tree Order")]
+    public static void FixTimeEchoTreeOrder()
+    {
+        if (EditorApplication.isPlaying)
+        { Debug.LogWarning("[MCP] 请先退出 Play 模式再执行——运行时对场景的改动不会保存。"); return; }
+
+        var tree = Object.FindFirstObjectByType<UI_SkillTree>();
+        if (tree == null) { Debug.LogError("[MCP] 无 UI_SkillTree，先跑脚手架"); return; }
+        var nodes = tree.GetComponentsInChildren<UI_TreeNode>(true);
+
+        UI_TreeNode Find(string display)
+        {
+            foreach (var n in nodes)
+                if (n.skillData != null && n.skillData.displayName == display) return n;
+            return null;
+        }
+
+        var timeEcho    = Find("Time Echo");       // 基础诱饵 → 新根
+        var timelessAtk = Find("Timeless Attack"); // 攻击
+        var healWisp    = Find("Healing Wisp");    // 回血精灵（精灵分支入口）
+        var cleanse     = Find("Cleanse");         // 净化精灵
+        var quickThink  = Find("Quick Thinking");  // 减CD精灵
+        if (timeEcho == null || timelessAtk == null || healWisp == null || cleanse == null || quickThink == null)
+        { Debug.LogError("[MCP] 缺 Time Echo 树节点，请先跑 Build Skill Tree + §11/§12 接线"); return; }
+
+        var echoNodes = new[] { timeEcho, timelessAtk, healWisp, cleanse, quickThink };
+
+        // 1) 清掉这 5 个节点上的旧连线（"Connection" 子物体 + 句柄数组），避免残留/错位的线
+        foreach (var n in echoNodes) ClearTreeConnections(n);
+
+        // 2) 重设前置/互斥：基础召唤当根；攻击与精灵分支各只需根；末端两精灵(净化/减CD)互斥
+        var empty = new UI_TreeNode[0];
+        timeEcho.neededNodes    = empty;              timeEcho.conflictNodes    = empty;
+        timelessAtk.neededNodes = new[] { timeEcho }; timelessAtk.conflictNodes = empty;
+        healWisp.neededNodes    = new[] { timeEcho }; healWisp.conflictNodes    = empty;
+        cleanse.neededNodes     = new[] { healWisp }; cleanse.conflictNodes     = new[] { quickThink };
+        quickThink.neededNodes  = new[] { healWisp }; quickThink.conflictNodes  = new[] { cleanse };
+
+        // 3) 节点位置 + 重连线（子位置由父连线方向/长度自动推导，只需定根位）
+        timeEcho.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, 300);
+        LinkParent(timeEcho, new[] { (timelessAtk, NodeDirectionType.DownLeft), (healWisp, NodeDirectionType.DownRight) });
+        LinkParent(healWisp, new[] { (cleanse, NodeDirectionType.DownLeft), (quickThink, NodeDirectionType.DownRight) });
+
+        // 4) parentNodes：保留别树根(Dash/Shard/Sword)，把本树根从 Healing Wisp 换成 Time Echo
+        var echoHandlers = new System.Collections.Generic.HashSet<Object>();
+        foreach (var n in echoNodes) echoHandlers.Add(n.GetComponent<UI_TreeConnectHandler>());
+        var soTree = new SerializedObject(tree);
+        var p = soTree.FindProperty("parentNodes");
+        var kept = new System.Collections.Generic.List<Object>();
+        for (int i = 0; i < p.arraySize; i++)
+        {
+            var v = p.GetArrayElementAtIndex(i).objectReferenceValue;
+            if (v != null && !echoHandlers.Contains(v)) kept.Add(v);   // 别树的根照留
+        }
+        kept.Add(timeEcho.GetComponent<UI_TreeConnectHandler>());       // 本树新根
+        p.arraySize = kept.Count;
+        for (int i = 0; i < kept.Count; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = kept[i];
+        soTree.ApplyModifiedProperties();
+
+        // 5) 刷新布局
+        Canvas.ForceUpdateCanvases();
+        timeEcho.GetComponent<UI_TreeConnectHandler>().UpdateAllConnections();
+
+        foreach (var n in nodes) EditorUtility.SetDirty(n);
+        EditorUtility.SetDirty(tree);
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] Time Echo 树已正序：根=Time Echo(基础诱饵) → 左 Timeless Attack(攻击) / 右 Healing Wisp → (Cleanse 净化 ⟷ Quick Thinking 减CD 互斥)。点第一颗即可放普通 E 诱饵。");
+    }
+
+    // 清掉某节点上挂着的连线（"Connection" 子物体）并复位句柄数组，供重接树时去除旧线。
+    private static void ClearTreeConnections(UI_TreeNode node)
+    {
+        var rt = node.GetComponent<RectTransform>();
+        for (int i = rt.childCount - 1; i >= 0; i--)
+        {
+            var ch = rt.GetChild(i);
+            if (ch.name == "Connection") Object.DestroyImmediate(ch.gameObject);
+        }
+        node.GetComponent<UI_TreeConnectHandler>().Configure(new UI_TreeConnectDetails[0], new UI_TreeConnection[0]);
+    }
+
+    // 给 Player 预制体加 Skill_TimeEcho 子物体并接好残影预制体。
+    [MenuItem("Tools/MCP Tuning/§12 - Attach Time Echo Skill (Player)")]
+    public static void AttachTimeEchoSkill()
+    {
+        var echoPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(EchoPrefabPath);
+        if (echoPrefab == null)
+            Debug.LogWarning("[MCP] 残影预制体缺失，请先跑 §12 - Build Time Echo Clone（timeEchoPrefab 留空）。");
+
+        var root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+        if (root == null) { Debug.LogError($"[MCP] 找不到玩家预制体：{PlayerPrefabPath}"); return; }
+
+        if (root.GetComponent<Game.Player.Player_SkillManager>() == null)
+            root.AddComponent<Game.Player.Player_SkillManager>();
+
+        var echoGo = FindChildByName(root.transform, "Skill_TimeEcho");
+        if (echoGo == null)
+        {
+            echoGo = new GameObject("Skill_TimeEcho");
+            echoGo.transform.SetParent(root.transform, false);
+            echoGo.AddComponent<Skill_TimeEcho>();
+        }
+        if (echoPrefab != null)
+        {
+            var so = new SerializedObject(echoGo.GetComponent<Skill_TimeEcho>());
+            var p = so.FindProperty("timeEchoPrefab");
+            if (p != null) { p.objectReferenceValue = echoPrefab; so.ApplyModifiedProperties(); }
+        }
+
+        PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
+        PrefabUtility.UnloadPrefabContents(root);
+        AssetDatabase.SaveAssets();
+        Debug.Log("[MCP] Player 预制体已挂 Skill_TimeEcho 子物体并接好残影预制体。请手动试玩验收。");
+    }
+
     // --------------------------- Animator dumps ----------------------------
 
     [MenuItem("Tools/MCP Tuning/Dump Animator (Player)")]

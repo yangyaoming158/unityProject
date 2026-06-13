@@ -38,6 +38,7 @@ namespace Game.Skills
             upgradeType = upgrade.upgradeType;
             cooldown = upgrade.cooldown;
             damageScaleData = upgrade.damageScaleData;
+            ResetCooldown(); // 解锁/换档后把冷却基线对齐新 cooldown → 解锁即可用（否则会卡一个旧基线的冷却）
         }
 
         /// 技能树节点退还时调用：打回未解锁（效果失效）。
@@ -64,7 +65,10 @@ namespace Game.Skills
 
         protected bool OnCooldown() => Time.time < lastTimeUsed + cooldown;
         public void SetSkillOnCooldown() => lastTimeUsed = Time.time;
-        public void ResetCooldownBy(float cooldownReduction) => lastTimeUsed += cooldownReduction;
-        public void ResetCooldown() => lastTimeUsed = Time.time;
+        // 减少剩余冷却 seconds 秒（让技能提前可用）。就绪时刻 = lastTimeUsed + cooldown，
+        // 故须 -= 把 lastTimeUsed 往前挪（教程此处写成 += 实为反向 bug，本项目修正为 -=）。
+        public void ReduceCooldownBy(float seconds) => lastTimeUsed -= seconds;
+        // 解锁/换档即可用：把 lastTimeUsed 回拨整个 cooldown，使 OnCooldown 立即为 false（对齐教程 ResetCooldown）。
+        public void ResetCooldown() => lastTimeUsed = Time.time - cooldown;
     }
 }

@@ -80,6 +80,10 @@ namespace Game.Player
             if (CoreController.SkillCastPressed)
                 skillManager?.shard?.TryUseSkill();
 
+            // §12：E 键施放时间残影（未解锁/冷却中时 TryUseSkill 内部自判，空操作）
+            if (CoreController.SpellCastPressed)
+                skillManager?.timeEcho?.TryUseSkill();
+
             // §12：Q 键进入投剑瞄准态（已有飞剑/未解锁/冷却时 CanUseSkill 内部自判并召回飞剑）
             if (CoreController.SwordAimPressed
                 && skillManager != null && skillManager.swordThrow != null
@@ -104,19 +108,26 @@ namespace Game.Player
             stateMachine.SwitchOffStateMachine();
         }
 
-        // 冰冻：压低移动控制器的水平速度倍率 + 减慢动画播放，到时还原
+        // 冰冻：压低移动控制器的水平速度倍率 + 减慢动画播放，到时还原（还原经 RestoreSpeed，
+        // 供 StopSlowDown 提前打断时复用——见 Entity.StopSlowDown）
+        private float _slowOriginalAnimSpeed = 1f;
         protected override IEnumerator SlowDownEntityCo(float duration, float slowMultiplier)
         {
             float speedMult = 1f - slowMultiplier;
-            float originalAnimSpeed = animator != null ? animator.speed : 1f;
+            _slowOriginalAnimSpeed = animator != null ? animator.speed : 1f;
 
             if (CoreController != null) CoreController.MoveSpeedMultiplier = speedMult;
-            if (animator != null) animator.speed = originalAnimSpeed * speedMult;
+            if (animator != null) animator.speed = _slowOriginalAnimSpeed * speedMult;
 
             yield return new WaitForSeconds(duration);
 
+            RestoreSpeed();
+        }
+
+        protected override void RestoreSpeed()
+        {
             if (CoreController != null) CoreController.MoveSpeedMultiplier = 1f;
-            if (animator != null) animator.speed = originalAnimSpeed;
+            if (animator != null) animator.speed = _slowOriginalAnimSpeed;
         }
         public void EnterAttackStateWithDelay()
         {

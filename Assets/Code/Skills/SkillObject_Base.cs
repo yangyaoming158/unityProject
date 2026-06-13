@@ -17,6 +17,8 @@ namespace Game.Skills
         protected Entity_Stats playerStats;          // 创建者（玩家）的属性，命中时算伤害
         protected DamageScaleData damageScaleData;    // 本技能的缩放
         protected ElementType usedElement;            // 上次命中使用的主元素（用于爆炸 VFX 染色）
+        protected bool targetGotHit;                 // 上次 DamageEnemiesInRadius 是否至少命中一个目标（未被闪避）
+        protected Transform lastTarget;              // 上次实际命中的最后一个目标（时间残影按它定位概率复制）
 
         protected Rigidbody2D rb;                     // §12：投射物（剑等）的刚体；无则为 null
         protected Animator anim;                      // §12：生成物自带动画（旋转剑/残影）；无则为 null
@@ -29,6 +31,7 @@ namespace Game.Skills
 
         protected void DamageEnemiesInRadius(Transform t, float radius)
         {
+            targetGotHit = false;
             foreach (var target in EnemiesAround(t, radius))
             {
                 IDamagable damagable = target.GetComponent<IDamagable>();
@@ -38,10 +41,17 @@ namespace Game.Skills
                 AttackData attackData = playerStats.GetAttackData(damageScaleData);
                 var statusHandler = target.GetComponent<Entity_StatusHandler>();
 
-                damagable.TakeDamage(attackData.physicalDamage, attackData.elementalDamage, attackData.element, transform);
+                bool gotHit = damagable.TakeDamage(attackData.physicalDamage, attackData.elementalDamage, attackData.element, transform);
 
-                if (attackData.element != ElementType.None && statusHandler != null)
+                // 命中（未被闪避）才施加异常状态——与普攻 Entity_Combat 一致，闪避掉的目标不上 buff
+                if (gotHit && attackData.element != ElementType.None && statusHandler != null)
                     statusHandler.ApplyStatusEffect(attackData.element, attackData.effectData);
+
+                if (gotHit)
+                {
+                    targetGotHit = true;
+                    lastTarget = target.transform;
+                }
 
                 usedElement = attackData.element;
             }

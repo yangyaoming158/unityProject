@@ -28,7 +28,8 @@ namespace Game.Player
         public bool DashPressed => _frameInput.Dash;
         public bool AttackPressed => _frameInput.Attack;
         public bool CounterPressed => _frameInput.Counter;
-        public bool SkillCastPressed => _frameInput.Skill;   // §11：R 键施放技能
+        public bool SkillCastPressed => _frameInput.Skill;   // §11：R 键施放技能（时间碎片）
+        public bool SpellCastPressed => _frameInput.Spell;   // §12：E 键施放时间残影
         public bool SwordAimPressed => _frameInput.SwordAim;                  // §12：Q 进入投剑瞄准
         public bool SwordThrowConfirmPressed => _frameInput.SwordThrowConfirm; // §12：左键/松开 Q 确认投出
         public bool DomainCastPressed => _frameInput.DomainCast;              // §12：F 释放领域
@@ -116,6 +117,7 @@ namespace Game.Player
                 Attack = Input.GetMouseButtonDown(0),
                 Counter = Input.GetMouseButtonDown(1),
                 Skill = Input.GetKeyDown(KeyCode.R),
+                Spell = Input.GetKeyDown(KeyCode.E),
                 SwordAim = Input.GetKeyDown(KeyCode.Q),
                 SwordThrowConfirm = Input.GetMouseButtonDown(0) || Input.GetKeyUp(KeyCode.Q),
                 DomainCast = Input.GetKeyDown(KeyCode.F),
@@ -350,6 +352,7 @@ namespace Game.Player
         public bool Attack;
         public bool Counter;
         public bool Skill;
+        public bool Spell;             // §12 E：施放时间残影
         public bool SwordAim;          // §12 Q：进入投剑瞄准
         public bool SwordThrowConfirm; // §12 左键/松开 Q：确认投出
         public bool DomainCast;        // §12 F：释放领域

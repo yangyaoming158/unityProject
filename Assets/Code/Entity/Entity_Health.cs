@@ -6,6 +6,8 @@ namespace Game.Core
     public class Entity_Health : MonoBehaviour,IDamagable
     {
         [SerializeField] protected bool isDead;
+        // 上一次实际承受的伤害（过完闪避/护甲/抗性后的最终值）。时间残影化治疗精灵时按此 × 系数回血。
+        public float lastDamageTaken { get; protected set; }
         [Tooltip("兜底最大生命：仅当本实体【没有】Entity_Stats 时生效。挂了 Entity_Stats（玩家/敌人）时，" +
                  "最大生命由其 DefaultStatSetupSO 的 maxHealth 决定，改这个字段无效——请去 SO 调。")]
         [SerializeField] protected float maxHealth = 100;
@@ -102,6 +104,7 @@ namespace Game.Core
 
             _entity?.ReciveKnockback(knockbackDir, duration);
             ReduceHealth(finalDamage);
+            lastDamageTaken = finalDamage;
             return true;
         }
 

@@ -210,6 +210,23 @@ namespace Game.Enemy
             return hit;
         }
 
+        // 在侦测半径内全向找最近的 Player-Tag 目标（真玩家 + 时间残影诱饵），供战斗中动态重选目标（残影抢仇恨）。
+        // 与 PlayerDetection 不同：不分朝向、按圆形范围；只认 Player tag（排除同层但非玩家的物体）。
+        public Transform FindNearestPlayerTarget()
+        {
+            Vector2 center = _playerCheck != null ? (Vector2)_playerCheck.position : Rb.position;
+            var hits = Physics2D.OverlapCircleAll(center, _playerCheckDistance, _playerLayer);
+            Transform nearest = null;
+            float best = float.MaxValue;
+            foreach (var h in hits)
+            {
+                if (h == null || !h.CompareTag("Player")) continue;
+                float d = Vector2.Distance(center, h.transform.position);
+                if (d < best) { best = d; nearest = h.transform; }
+            }
+            return nearest;
+        }
+
         #endregion
 
         // 可视化辅助，方便在编辑器里调整悬崖检测的位置

@@ -46,6 +46,10 @@ namespace Game.Core
         public const string BattleSpeedAnimMultip = "BattleSpeedAnimMultip";
         public const string MoveSpeedAnimMultip = "MoveSpeedAnimMultip";
 
+        // --- Time Echo 残影（§12，残影自带 Animator） ---
+        public const string CanAttack = "canAttack";      // 残影是否会发动攻击（攻击升级档解锁）
+        public const string EchoYVelocity = "yVelocity";  // 残影垂直速度（驱动下落/落地混合）
+
         // --- World objects ---
         public const string Open = "Open";
     }

@@ -64,6 +64,9 @@ namespace Game.Enemy
             // 若检测到玩家攻击，则直接返回获取到的玩家组件
         }
 
+        // 残影抢仇恨：战斗中重选最近目标时更新锁定的 player 引用（由 Enemy_BattleState 调用）
+        public void SetBattleTarget(Transform target) => player = target;
+
         public override void EnterDeath()
         {
             base.EnterDeath();
@@ -71,19 +74,26 @@ namespace Game.Enemy
             stateMachine.SwitchOffStateMachine();
         }
 
-        // 冰冻：压低 PhysicCore 的水平速度倍率 + 减慢动画播放，到时还原
+        // 冰冻：压低 PhysicCore 的水平速度倍率 + 减慢动画播放，到时还原（还原经 RestoreSpeed，
+        // 供 StopSlowDown 提前打断时复用——见 Entity.StopSlowDown）
+        private float _slowOriginalAnimSpeed = 1f;
         protected override IEnumerator SlowDownEntityCo(float duration, float slowMultiplier)
         {
             float speedMult = 1f - slowMultiplier;
-            float originalAnimSpeed = animator != null ? animator.speed : 1f;
+            _slowOriginalAnimSpeed = animator != null ? animator.speed : 1f;
 
             if (Core != null) Core.SlowMultiplier = speedMult;
-            if (animator != null) animator.speed = originalAnimSpeed * speedMult;
+            if (animator != null) animator.speed = _slowOriginalAnimSpeed * speedMult;
 
             yield return new WaitForSeconds(duration);
 
+            RestoreSpeed();
+        }
+
+        protected override void RestoreSpeed()
+        {
             if (Core != null) Core.SlowMultiplier = 1f;
-            if (animator != null) animator.speed = originalAnimSpeed;
+            if (animator != null) animator.speed = _slowOriginalAnimSpeed;
         }
         protected override void Awake()
         {

@@ -29,6 +29,23 @@ namespace Game.Enemy
         public override void LogicUpdate()
         {
             base.LogicUpdate();
+
+            // 锁定的目标已失效（典型：作为诱饵的时间残影被销毁，Unity 中已销毁对象表现为 == null）：
+            // 重新检测目标，找不到就回巡逻。否则 DirectionToPlayer 返回 0 → 敌人原地卡死、反复播 idle，
+            // 且 battle 不退出就不会在 Enter 重新取目标，连受击都无法解除（见 Enemy.TryEnterBattleState）。
+            if (_player == null)
+            {
+                _player = enemy.GetPlayerReference();
+                if (_player == null)
+                {
+                    stateMachine.ChangeState(enemy.idleState);
+                    return;
+                }
+            }
+
+            // 残影抢仇恨：战斗中持续重选最近的 Player-Tag 目标（玩家或残影），带距离滞后防横跳
+            RetargetNearest();
+
             if (enemy.Core.PlayerDetection())
                 UpdateBattleTime();
 
@@ -49,6 +66,25 @@ namespace Game.Enemy
             else
             {
                 enemy.Core.SetVelocityX(DirectionToPlayer() * enemy.battleMoveSpeed);
+            }
+        }
+
+        // 残影抢仇恨：新目标需比当前目标近至少这么多（世界单位）才切换，避免两个目标距离接近时来回横跳
+        private const float SwitchHysteresis = 1.5f;
+
+        // 在战斗中持续重选最近的 Player-Tag 目标（真玩家或时间残影诱饵），让残影能在战斗里抢走仇恨。
+        private void RetargetNearest()
+        {
+            Transform nearest = enemy.Core.FindNearestPlayerTarget();
+            if (nearest == null || nearest == _player) return;
+
+            float curDist = _player != null ? Vector2.Distance(enemy.transform.position, _player.position) : float.MaxValue;
+            float newDist = Vector2.Distance(enemy.transform.position, nearest.position);
+
+            if (newDist < curDist - SwitchHysteresis)
+            {
+                _player = nearest;
+                enemy.SetBattleTarget(nearest); // 同步 enemy.player，保持引用一致（失效重检时也用它）
             }
         }
 

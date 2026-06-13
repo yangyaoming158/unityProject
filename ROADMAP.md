@@ -70,10 +70,10 @@
 - [x] 11.10 清理 + 验证（编译 0 报错、EditMode 16/16；新增 AttackData/ElementalEffectData 回归测试。冷却用 Time.time、解锁判定在 UI MonoBehaviour，非纯逻辑层故未单测）
   > 中央 `Player_SkillManager` + `Skill_Base` 继承体系；`SkillType`/`SkillUpgradeType` 枚举 + `GetSkillByType` switch；树经 `SetSkillUpgrade` 驱动技能升级档。R 键施放碎片。**clone-on-dash（Dash_Clone*）与 Time Echo 分支留 §12**（`Skill_Dash.CreateClone` stub + `GetSkillByType(TimeEcho)` 返回 null）。附带补了冲刺拖影 `Entity_VFX.DoImageEchoEffect`（每次冲刺，独立于技能）。分 3 commit：P1+P2代码 `dbf49da` / P2编辑器+修复 `0b7c17a` / P3收尾（本次）。
 
-## §12 进阶技能与升级  〔未开始〕
-- [ ] 12.1 规划 / 12.2-12.3 投剑状态 + 轨迹
-- [ ] 12.4 投剑技能物体 / 12.5-12.6 升级：穿刺·旋转·弹跳
-- [ ] 12.7 时间残影物体 / 12.8-12.9 残影攻防·辅助升级
+## §12 进阶技能与升级  〔进行中：投剑已落地（多轮试玩反馈已修），残影/领域未做〕
+- [x] 12.1 规划 / 12.2-12.3 投剑状态 + 轨迹（Q 进 `Player_SwordThrowState` 瞄准 + 鼠标抛物线预测点 + 投掷前摇动画）
+- [x] 12.4 投剑技能物体 / 12.5-12.6 升级：穿刺·旋转·弹跳（`SkillObject_Sword` + 3 子类、4 剑 prefab + 技能树投剑分支；试玩反馈修复：出手卡停 / 换长剑+教程剑模型 / 旋转剑动画 / 弹跳锁箱+寻敌半径）
+- [x] 12.7 时间残影物体 / 12.8-12.9 残影攻防·辅助升级 —— **代码+编辑器完成，待用户试玩**。B1 代码层：`Skill_TimeEcho`/`SkillObject_TimeEcho`/`SkillObject_Health`/`SkillObject_AnimationTriggers` + E 键施放 + 兑现 Dash clone + `RemoveAllNegativeEffects`/`ReduceAllSkillCooldownBy`/`StopSlowDown` 支撑 API。B2 编辑器层：残影预制体（Player 层/Tag 让敌人攻击它，代码 IgnoreCollision 玩家本体）+ 克隆 Animator（idle + 3 段攻击链，AttackTrigger/TryTerminate 事件，复用玩家普攻精灵）+ 死亡 VFX（复用碎片爆炸）+ 重映射 5 个 Time Echo 节点 upgradeData + 接 Skill 子物体。编译 0 报错、EditMode 16/16。新增 §12 菜单：Build Time Echo Clone / Wire Time Echo Upgrades / Attach Time Echo Skill (Player)
 - [ ] 12.10-12.12 领域展开 状态/物体/升级
 - [ ] 12.13 清理 + 验证
 
@@ -127,4 +127,5 @@
 - 2026-06-05 §09 补遗（元素拾取 buff + 落雷特效）— 从教程 Graphics/VFX 导入 LightingStrike.png（9 帧切片）；新增 VFX_SpriteSheetPlayer（一次性序列帧播放器，播完自毁）；McpTuningTools 加 Build Lightning Strike VFX（建预制体 VFX_LightningStrike 并自动接到 2 个 Entity_StatusHandler 的 _lightningStrikeVfx）与 Build Elemental Buffs（火/冰/雷三个 Object_Buff，复用药水精灵+染色，各 +8 元素伤害/8s）；玩家元素基线清零（元素来源改由拾取 buff 提供）。编译 0 报错、run_tests 13/13、场景已存，运行手感（拾取触发异常状态 + 落雷位置/朝向）待手动验收 — commit 764dbcc
 - 2026-06-05 Buff 分组互斥 + 落雷自适应身高 — 新增 Entity_BuffHandler（中央托管激活中的 buff：同 buffGroup 互斥替换、空组叠加；以每次施加的实例为 modifier 来源，到期精确移除）；Object_Buff 改为"定义+拾取触发器"（懒挂载 handler、加 buffGroup 字段、拾取后即销毁），修掉元素互不覆盖 + 同名来源串号 + 拾取物销毁导致修饰器泄漏三处隐患；三元素归 "Element" 组、攻速留空组并存；Entity_StatusHandler.FitLightningToTarget 让落雷按被电实体渲染高度自适应（≈1.15×）并水平居中、修正左下轴心偏移。运行手感（元素即时覆盖 + 落雷大小/位置）待手动验收
 - 2026-06-06 §10 技能树系统与 UI — `SkillDataSO` + `Game.UI.{UI_Root,UI_SkillTree,UI_TreeNode,UI_ToolTip,UI_SkillToolTip,UI_TreeConnection,UI_TreeConnectHandler}`；首次引入屏幕空间 Canvas+EventSystem+TextMeshPro；节点/连线([ExecuteAlways] 实时布线)/提示框(art-deco 9-slice 边框)/前置·分支互斥解锁/技能点显示；`K` 开关、运行时默认关闭。技能**实际效果留 §11**。编译 0 报错、run_tests 13/13、hover/解锁/互斥经用户试玩。分 3 commit：C1 `59d88a8` / C2 `35ebd9d` / C3（本次）
+- 2026-06-12 §12 投剑（12.1–12.6）— `Skill_SwordThrow`（常规/穿刺/旋转/弹跳 4 档）+ `SkillObject_Sword` 系 + `Player_SwordThrowState`（Q 瞄准 / 鼠标抛物线预测点 / 左键·松 Q 投出）+ 技能树投剑分支 + §12 编辑器菜单；多轮试玩反馈修复（出手卡停 `36d9827`、前摇动画 `bd99b8b`、教程剑模型+旋转动画 `7d819eb`、弹跳锁箱+寻敌半径 `c1a6f7a`）；附带敌人去互撞 `11c71fb` + 分离行为 `c5565cc`。残影(12.7-12.9)/领域(12.10-12.12)/清理验证(12.13)待做
 - 2026-06-08 §11 核心技能系统 — `Skill_Base`/`Player_SkillManager` + `SkillType`/`SkillUpgradeType`/`UpgradeData` 枚举；`Skill_Dash`（冲刺生成碎片，clone 留 §12 stub）；`Skill_Shard` + `SkillObject_Base`/`SkillObject_Shard`（常规/移动/多重/传送/生命回溯 5 档，6 帧水晶 idle）；§11.8 引入 `DamageScaleData`/`AttackData`/`ElementalEffectData` + `Entity_Stats.GetAttackData`，普攻管线迁到统一数据包（数值等价）；技能树新增 Dash + TimeShard 两条分支（10 节点）；R 键施放；修复碎片误锁箱子（只锁 `Enemy`）；补冲刺拖影 `DoImageEchoEffect`。编译 0 报错、EditMode 16/16（+3 §11.8 回归测试）。分 3 commit：P1+P2代码 `dbf49da` / P2编辑器+修复 `0b7c17a` / P3收尾（本次）。运行手感待最终试玩验收
