@@ -351,6 +351,64 @@ MonoBehaviour:
   predictionDot: {fileID: 8789738538154022618, guid: 684b0f0ce4f79a841bccd62338ecd29b, type: 3}
   numberOfDots: 20
   spaceBetweenDots: 0.05
+--- !u!1 &4633178876625707767
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6689596693921651063}
+  - component: {fileID: 2729237802877777091}
+  m_Layer: 0
+  m_Name: Skill_DomainExpansion
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6689596693921651063
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4633178876625707767}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6481115744434902082}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2729237802877777091
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4633178876625707767}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78073c99a5bdd094d82f213e61110890, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  skillType: 0
+  upgradeType: 0
+  cooldown: 0
+  domainPrefab: {fileID: 9191932241647574808, guid: bc83480c39f797b4280482abfa798cc7, type: 3}
+  slowDownPercent: 0.8
+  slowDownDomainDuration: 5
+  shardsToCast: 10
+  shardCastDomainSlow: 1
+  shardCastDomainDuration: 8
+  echoToCast: 8
+  echoCastDomainSlow: 1
+  echoCastDomainDuration: 6
+  maxDomainSize: 10
+  expandSpeed: 3
 --- !u!1 &4734381001721449784
 GameObject:
   m_ObjectHideFlags: 0
@@ -556,6 +614,7 @@ Transform:
   - {fileID: 1133338268448694274}
   - {fileID: 8250320687387474356}
   - {fileID: 7274908190529625311}
+  - {fileID: 6689596693921651063}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!70 &4855211340105882215
@@ -658,6 +717,8 @@ MonoBehaviour:
   attackVelocityDuration: 0.1
   comboResetTime: 2
   comboInputWindow: 0.1
+  riseSpeed: 6
+  riseMaxDistance: 2
 --- !u!114 &4079837154929548983
 MonoBehaviour:
   m_ObjectHideFlags: 0

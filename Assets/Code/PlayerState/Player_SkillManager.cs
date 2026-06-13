@@ -13,6 +13,7 @@ namespace Game.Player
         public Skill_Shard shard { get; private set; }
         public Skill_SwordThrow swordThrow { get; private set; }   // §12 投剑
         public Skill_TimeEcho timeEcho { get; private set; }       // §12 时间残影
+        public Skill_DomainExpansion domainExpansion { get; private set; } // §12 领域展开
 
         private void Awake()
         {
@@ -20,6 +21,7 @@ namespace Game.Player
             shard = GetComponentInChildren<Skill_Shard>();
             swordThrow = GetComponentInChildren<Skill_SwordThrow>();
             timeEcho = GetComponentInChildren<Skill_TimeEcho>();
+            domainExpansion = GetComponentInChildren<Skill_DomainExpansion>();
         }
 
         public Skill_Base GetSkillByType(SkillType type)
@@ -30,9 +32,10 @@ namespace Game.Player
                 case SkillType.TimeShard: return shard;
                 case SkillType.SwordThrow: return swordThrow;
                 case SkillType.TimeEcho: return timeEcho;
+                case SkillType.DomainExpansion: return domainExpansion;
 
                 default:
-                    Debug.Log($"Skill type {type} 尚未实现（§12 领域展开待做）");
+                    Debug.Log($"Skill type {type} 尚未实现");
                     return null;
             }
         }
@@ -45,6 +48,7 @@ namespace Game.Player
             shard?.ReduceCooldownBy(seconds);
             swordThrow?.ReduceCooldownBy(seconds);
             timeEcho?.ReduceCooldownBy(seconds);
+            domainExpansion?.ReduceCooldownBy(seconds);
         }
     }
 }

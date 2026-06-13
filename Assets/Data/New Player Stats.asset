@@ -12,9 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 73673e1a5ede9d9469718d1d49f24b95, type: 3}
   m_Name: New Player Stats
   m_EditorClassIdentifier: 
-  PlayerLayer:
-    serializedVersion: 2
-    m_Bits: 64
   SnapInput: 1
   VerticalDeadZoneThreshold: 0.3
   HorizontalDeadZoneThreshold: 0.1
@@ -31,7 +28,6 @@ MonoBehaviour:
   JumpEndEarlyGravityModifier: 3
   CoyoteTime: 0.15
   JumpBuffer: 0.2
-  DoubleJumpPower: 18
   DashSpeed: 25
   DashDuration: 0.25
   DashCoolDownTime: 0.3
@@ -39,3 +35,4 @@ MonoBehaviour:
   WallSlideSpeed: 7
   WallSlideMutipiler: 0.3
   WallJumpForce: {x: 6, y: 15}
+  WallJumpLockoutTime: 0.2

@@ -2147,6 +2147,234 @@ public static class McpTuningTools
         Debug.Log("[MCP] Player 预制体已挂 Skill_TimeEcho 子物体并接好残影预制体。请手动试玩验收。");
     }
 
+    // ============================ §12 领域展开 ============================
+    private const string DomainPrefabPath = SkillsPrefabDir + "/SkillObject_DomainExpansion.prefab";
+    private const string DomainCircleTexPath = "Assets/Art/VFX/DomainCircle.png";
+    private const string DomainMatPath = "Assets/Art/VFX/DomainDark.mat";
+
+    // 无光 sprite 材质：直接渲染 颜色×透明度，绕开 URP 2D 灯光（Chest 排序层可能没有 2D 灯照到→Sprite-Lit 会渲染成全黑/不可见）。
+    private static Material EnsureDomainMaterial()
+    {
+        var existing = AssetDatabase.LoadAssetAtPath<Material>(DomainMatPath);
+        if (existing != null) return existing;
+
+        var sh = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+        if (sh == null) sh = Shader.Find("Sprites/Default");
+        var mat = new Material(sh);
+        EnsureFolder("Assets/Art/VFX");
+        AssetDatabase.CreateAsset(mat, DomainMatPath);
+        return mat;
+    }
+
+    // 生成（或复用）一张柔边实心白圆贴图，1 单位直径，供领域黑穹顶染色用（白底→tint 成近黑）。
+    private static Sprite EnsureDomainCircleSprite()
+    {
+        // 每次重建都重新生成（覆盖同路径→GUID 不变），确保修正后的 alpha 生效
+        const int size = 256;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        var px = new Color32[size * size];
+        float rad = size * 0.5f;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = x + 0.5f - rad, dy = y + 0.5f - rad;
+                float d = Mathf.Sqrt(dx * dx + dy * dy) / rad;  // 0 中心 → 1 边缘
+                // 内部实心(α1)，仅外 7% 羽化到 0。手写 smoothstep——
+                // 注意 Unity 的 Mathf.SmoothStep(from,to,t) 返回 from~to 间的值，不能当 GLSL smoothstep 用！
+                float tt = Mathf.Clamp01((d - 0.93f) / 0.07f);
+                float a = 1f - (tt * tt * (3f - 2f * tt));
+                px[y * size + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(a) * 255f));
+            }
+        tex.SetPixels32(px);
+        tex.Apply();
+
+        EnsureFolder("Assets/Art/VFX");
+        System.IO.File.WriteAllBytes(DomainCircleTexPath, tex.EncodeToPNG());
+        Object.DestroyImmediate(tex);
+        AssetDatabase.ImportAsset(DomainCircleTexPath);
+
+        var imp = (TextureImporter)AssetImporter.GetAtPath(DomainCircleTexPath);
+        if (imp != null)
+        {
+            imp.textureType = TextureImporterType.Sprite;
+            imp.spritePixelsPerUnit = size;   // 256px / 256 PPU = 1 单位直径
+            imp.mipmapEnabled = false;
+            imp.alphaIsTransparency = true;
+            imp.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<Sprite>(DomainCircleTexPath);
+    }
+
+    // 建领域圈预制体：CircleCollider2D(trigger) + SkillObject_DomainExpansion + 半透明圆子物体（占位）。
+    // 本体不造伤害，只进出触发器减速并随 localScale 从 0 扩张到 maxDomainSize；无 Rb（靠敌人刚体触发）。
+    [MenuItem("Tools/MCP Tuning/§12 - Build Domain Prefab")]
+    public static void BuildDomainPrefab()
+    {
+        LayerMask enemyMask = ResolveEnemyLayerMask();
+        EnsureFolder(SkillsPrefabDir);
+
+        var root = new GameObject("SkillObject_DomainExpansion",
+            typeof(CircleCollider2D), typeof(SkillObject_DomainExpansion));
+
+        var col = root.GetComponent<CircleCollider2D>();
+        col.isTrigger = true;
+        col.radius = 0.5f; // 与 1 单位直径的圆图对齐（maxDomainSize 10 → 直径约 10 的穹顶）
+
+        // 子物体：黑穹顶圆（柔边实心圆，随父 localScale 从 0 扩张）
+        var circle = new GameObject("Circle", typeof(SpriteRenderer));
+        circle.transform.SetParent(root.transform, false);
+        var sr = circle.GetComponent<SpriteRenderer>();
+        sr.sprite = EnsureDomainCircleSprite();
+        sr.sharedMaterial = EnsureDomainMaterial(); // 无光材质：保证它直接出色、不被 URP 2D 灯光吃掉
+        // 近黑、高不透明：罩住域内背景/地面；角色/敌人/血条/伤害数字渲染在其上（教程那种黑穹顶）
+        sr.color = new Color(0.02f, 0.01f, 0.04f, 0.93f);
+        // 排序层 BackGround<Ground<Chest<Enemy<Player<Default → 放 Chest 层：背景/地面之上、敌人/玩家之下
+        sr.sortingLayerName = "Chest";
+        sr.sortingOrder = 100;
+
+        // 脚本字段（whatIsEnemy / targetCheck / checkRadius 在 SkillObject_Base 为 protected，经 SerializedObject 写）
+        var so = new SerializedObject(root.GetComponent<SkillObject_DomainExpansion>());
+        var wp = so.FindProperty("whatIsEnemy"); if (wp != null) wp.intValue = enemyMask.value;
+        var tp = so.FindProperty("targetCheck"); if (tp != null) tp.objectReferenceValue = root.transform;
+        var cp = so.FindProperty("checkRadius");  if (cp != null) cp.floatValue = 1f;
+        so.ApplyModifiedProperties();
+
+        PrefabUtility.SaveAsPrefabAsset(root, DomainPrefabPath);
+        Object.DestroyImmediate(root);
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[MCP] 已建领域圈预制体（占位半透明紫圆 + CircleCollider2D trigger，enemyMask={enemyMask.value}）。再跑 §12 - Build Domain Branch 与 Attach Domain Skill (Player)。");
+    }
+
+    // 种 Domain 分支（SlowingDown 基础 + Echo/Shard Spam 两互斥变体）并在技能树上建节点 + 连线 + 前置/互斥。
+    [MenuItem("Tools/MCP Tuning/§12 - Build Domain Branch")]
+    public static void BuildDomainBranch()
+    {
+        var tree = Object.FindFirstObjectByType<UI_SkillTree>();
+        if (tree == null) { Debug.LogError("[MCP] 无 UI_SkillTree，先跑 Build Skill Tree (Scaffold + Nodes)"); return; }
+
+        // 幂等：先删掉已存在的 Domain 分支节点（便于重跑），其在 parentNodes 中的句柄随后按 null 过滤
+        string[] domainNames = { "Domain Expansion", "Echo Domain", "Shard Domain" };
+        foreach (var n in tree.GetComponentsInChildren<UI_TreeNode>(true))
+            if (n.skillData != null && System.Array.IndexOf(domainNames, n.skillData.displayName) >= 0)
+                Object.DestroyImmediate(n.gameObject);
+
+        var panel = tree.GetComponent<RectTransform>();
+
+        var icons = new System.Collections.Generic.List<Sprite>();
+        foreach (var a in AssetDatabase.LoadAllAssetsAtPath(SkillIconsPath))
+            if (a is Sprite sp) icons.Add(sp);
+        icons.Sort((x, y) => string.CompareOrdinal(x.name, y.name));
+
+        var defs = new (string name, string desc, SkillUpgradeType up, bool def, int cost)[]
+        {
+            ("Domain Expansion", "Trap enemies in a slowing domain. You stay free to act.", SkillUpgradeType.Domain_SlowingDown, false, 1),
+            ("Echo Domain",      "Levitate and flood the domain with time echoes.",          SkillUpgradeType.Domain_EchoSpam,    false, 1),
+            ("Shard Domain",     "Levitate and rain time shards across the domain.",          SkillUpgradeType.Domain_ShardSpam,   false, 1),
+        };
+
+        var skills = SeedBranchAssets("Domain", SkillType.DomainExpansion, defs, icons);
+
+        // 终极技：拉长冷却（SeedBranchAssets 默认 1s 太短）
+        foreach (var s in skills) { s.upgradeData.cooldown = 20f; EditorUtility.SetDirty(s); }
+        AssetDatabase.SaveAssets();
+
+        var nodes = BuildVariantBranch(panel, skills, new Vector2(620, -240));
+
+        var soTree = new SerializedObject(tree);
+        var p = soTree.FindProperty("parentNodes");
+        var roots = new System.Collections.Generic.List<Object>();
+        for (int i = 0; i < p.arraySize; i++)
+        {
+            var r = p.GetArrayElementAtIndex(i).objectReferenceValue;
+            if (r != null) roots.Add(r); // 过滤被删节点留下的空句柄
+        }
+        var h = nodes[0].GetComponent<UI_TreeConnectHandler>();
+        if (!roots.Contains(h)) roots.Add(h);
+        p.arraySize = roots.Count;
+        for (int i = 0; i < roots.Count; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = roots[i];
+        soTree.ApplyModifiedProperties();
+
+        Canvas.ForceUpdateCanvases();
+        nodes[0].GetComponent<UI_TreeConnectHandler>().UpdateAllConnections();
+
+        EditorUtility.SetDirty(tree);
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] Domain 分支已建（Slowing Down 根 + Echo/Shard Spam 两互斥变体，cooldown 20s）。如与其他分支重叠，可在编辑器拖动根节点。");
+    }
+
+    // 给 Player 预制体加 Skill_DomainExpansion 子物体并接好领域预制体。
+    [MenuItem("Tools/MCP Tuning/§12 - Attach Domain Skill (Player)")]
+    public static void AttachDomainSkill()
+    {
+        var domainPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(DomainPrefabPath);
+        if (domainPrefab == null)
+            Debug.LogWarning("[MCP] 领域预制体缺失，请先跑 §12 - Build Domain Prefab（domainPrefab 留空）。");
+
+        var root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+        if (root == null) { Debug.LogError($"[MCP] 找不到玩家预制体：{PlayerPrefabPath}"); return; }
+
+        if (root.GetComponent<Game.Player.Player_SkillManager>() == null)
+            root.AddComponent<Game.Player.Player_SkillManager>();
+
+        var go = FindChildByName(root.transform, "Skill_DomainExpansion");
+        if (go == null)
+        {
+            go = new GameObject("Skill_DomainExpansion");
+            go.transform.SetParent(root.transform, false);
+            go.AddComponent<Skill_DomainExpansion>();
+        }
+        if (domainPrefab != null)
+        {
+            var so = new SerializedObject(go.GetComponent<Skill_DomainExpansion>());
+            var p = so.FindProperty("domainPrefab");
+            if (p != null) { p.objectReferenceValue = domainPrefab; so.ApplyModifiedProperties(); }
+        }
+
+        // 顺手在预制体上设领域升空数值（不用 update_component——它会在场景实例上误加重复 Player 组件）
+        var playerComp = root.GetComponent<Game.Player.Player>();
+        if (playerComp != null)
+        {
+            var pso = new SerializedObject(playerComp);
+            var rs  = pso.FindProperty("riseSpeed");       if (rs  != null) rs.floatValue  = 6f;
+            var rmd = pso.FindProperty("riseMaxDistance");  if (rmd != null) rmd.floatValue = 2f;
+            pso.ApplyModifiedProperties();
+        }
+
+        PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
+        PrefabUtility.UnloadPrefabContents(root);
+        AssetDatabase.SaveAssets();
+        Debug.Log("[MCP] Player 预制体已挂 Skill_DomainExpansion 子物体 + 领域预制体，并设好升空数值(6/2)。请手动试玩验收。");
+    }
+
+    // 修复：之前用 update_component 设升空数值时，桥未匹配到预制体实例上的 Player，反而新加了一个游离的
+    // 独立 Player 组件 → 玩家身上有两个 Player → 双状态机每帧各调一次 HandleGravity（重力翻倍：跳不高、被下拉）
+    // + 双输入打架（战斗发飘/莫名减速）。此菜单删掉游离的那个，保留与预制体相连的。
+    [MenuItem("Tools/MCP Tuning/§12 - Fix Player Duplicate Component")]
+    public static void FixPlayerDuplicateComponent()
+    {
+        if (EditorApplication.isPlaying)
+        { Debug.LogWarning("[MCP] 请先退出 Play 模式再执行。"); return; }
+
+        var player = Object.FindFirstObjectByType<Game.Player.Player>();
+        if (player == null) { Debug.LogError("[MCP] 场景里找不到 Player。"); return; }
+
+        var comps = player.gameObject.GetComponents<Game.Player.Player>();
+        if (comps.Length <= 1) { Debug.Log($"[MCP] Player 组件数 = {comps.Length}，无重复，无需处理。"); return; }
+
+        // 保留与预制体相连的那个（GetCorrespondingObjectFromSource 非空）；都不相连则保留第一个
+        Game.Player.Player keep = null;
+        foreach (var c in comps)
+            if (PrefabUtility.GetCorrespondingObjectFromSource(c) != null) { keep = c; break; }
+        if (keep == null) keep = comps[0];
+
+        int removed = 0;
+        foreach (var c in comps)
+            if (c != keep) { Object.DestroyImmediate(c, true); removed++; }
+
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log($"[MCP] 已删除 {removed} 个游离的重复 Player 组件（保留预制体连接的）。跳跃/移动异常应已修复。记得保存场景。");
+    }
+
     // --------------------------- Animator dumps ----------------------------
 
     [MenuItem("Tools/MCP Tuning/Dump Animator (Player)")]

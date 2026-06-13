@@ -151,6 +151,15 @@ namespace Game.Skills
             shard.GetComponent<SkillObject_Shard>().SetupShard(this, detonateTime, canMove, shardSpeed);
         }
 
+        // 供领域 ShardSpam 在指定目标处生成裸碎片（独立计时爆炸，可令其飞向最近敌人）
+        public void CreateRawShard(Vector3 position, bool moveToClosestTarget = false)
+        {
+            if (shardPrefab == null) return;
+
+            GameObject shard = Instantiate(shardPrefab, position, Quaternion.identity);
+            shard.GetComponent<SkillObject_Shard>().SetupShard(this, detonateTime, moveToClosestTarget, shardSpeed);
+        }
+
         public float GetDetonateTime()
         {
             if (Unlocked(SkillUpgradeType.Shard_Teleport) || Unlocked(SkillUpgradeType.Shard_TeleportHpRewind))

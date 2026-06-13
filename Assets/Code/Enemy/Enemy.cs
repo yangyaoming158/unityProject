@@ -77,16 +77,19 @@ namespace Game.Enemy
         // 冰冻：压低 PhysicCore 的水平速度倍率 + 减慢动画播放，到时还原（还原经 RestoreSpeed，
         // 供 StopSlowDown 提前打断时复用——见 Entity.StopSlowDown）
         private float _slowOriginalAnimSpeed = 1f;
-        protected override IEnumerator SlowDownEntityCo(float duration, float slowMultiplier)
+        protected override void ApplySlowMultiplier(float slowMultiplier)
         {
             float speedMult = 1f - slowMultiplier;
             _slowOriginalAnimSpeed = animator != null ? animator.speed : 1f;
 
             if (Core != null) Core.SlowMultiplier = speedMult;
             if (animator != null) animator.speed = _slowOriginalAnimSpeed * speedMult;
+        }
 
+        protected override IEnumerator SlowDownEntityCo(float duration, float slowMultiplier)
+        {
+            ApplySlowMultiplier(slowMultiplier);
             yield return new WaitForSeconds(duration);
-
             RestoreSpeed();
         }
 

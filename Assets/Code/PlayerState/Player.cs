@@ -21,6 +21,7 @@ namespace Game.Player
         public Player_CounterAttackState counterAttackState { get; private set; }
         public Player_DeadState deadState { get; private set; }
         public Player_SwordThrowState swordThrowState { get; private set; }  // §12 投剑瞄准态
+        public Player_DomainState domainState { get; private set; }          // §12 领域升空态
         #endregion
 
         #region Core Components
@@ -43,6 +44,12 @@ namespace Game.Player
         public float comboInputWindow = .1f;
         private Coroutine queueAttackCo;
 
+        [Header("Domain Expansion (§12)")]
+        [Tooltip("领域升空态的上升速度")]
+        public float riseSpeed = 6f;
+        [Tooltip("领域升空态的最大上升高度（撞顶则留 1 单位余量）")]
+        public float riseMaxDistance = 2f;
+
         protected override void Awake()
         {
             base.Awake();
@@ -63,6 +70,7 @@ namespace Game.Player
             deadState = new Player_DeadState(this, stateMachine, AnimParam.Dead);
             counterAttackState = new Player_CounterAttackState(this, stateMachine, AnimParam.CounterAttack);
             swordThrowState = new Player_SwordThrowState(this, stateMachine, AnimParam.SwordThrow);
+            domainState = new Player_DomainState(this, stateMachine, AnimParam.Domain);
         }
 
         protected override void Start()
@@ -89,10 +97,17 @@ namespace Game.Player
                 && skillManager != null && skillManager.swordThrow != null
                 && skillManager.swordThrow.CanUseSkill())
                 stateMachine.ChangeState(swordThrowState);
+
+            // §12：F 键释放领域展开（瞬发减速档内部直接生成领域；刷屏档经 EnterDomainState 进升空态）
+            if (CoreController.DomainCastPressed)
+                skillManager?.domainExpansion?.TryUseSkill();
         }
 
         // §11：技能传送（生命回溯/传送碎片）直接设位置
         public void TeleportPlayer(Vector3 position) => transform.position = position;
+
+        // §12：领域刷屏档（EchoSpam/ShardSpam）由 Skill_DomainExpansion.TryUseSkill 调此进入升空态
+        public void EnterDomainState() => stateMachine.ChangeState(domainState);
 
         protected override void FixedUpdate()
         {
@@ -111,16 +126,19 @@ namespace Game.Player
         // 冰冻：压低移动控制器的水平速度倍率 + 减慢动画播放，到时还原（还原经 RestoreSpeed，
         // 供 StopSlowDown 提前打断时复用——见 Entity.StopSlowDown）
         private float _slowOriginalAnimSpeed = 1f;
-        protected override IEnumerator SlowDownEntityCo(float duration, float slowMultiplier)
+        protected override void ApplySlowMultiplier(float slowMultiplier)
         {
             float speedMult = 1f - slowMultiplier;
             _slowOriginalAnimSpeed = animator != null ? animator.speed : 1f;
 
             if (CoreController != null) CoreController.MoveSpeedMultiplier = speedMult;
             if (animator != null) animator.speed = _slowOriginalAnimSpeed * speedMult;
+        }
 
+        protected override IEnumerator SlowDownEntityCo(float duration, float slowMultiplier)
+        {
+            ApplySlowMultiplier(slowMultiplier);
             yield return new WaitForSeconds(duration);
-
             RestoreSpeed();
         }
 

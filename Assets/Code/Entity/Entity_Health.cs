@@ -6,6 +6,10 @@ namespace Game.Core
     public class Entity_Health : MonoBehaviour,IDamagable
     {
         [SerializeField] protected bool isDead;
+        public bool IsDead => isDead; // 只读：领域展开剔除已死的困住目标时用
+        // 无敌开关（默认可受伤）：领域升空失控期间临时置 false，免被白嫖。由 Player_DomainState 进出切换。
+        private bool _canTakeDamage = true;
+        public void SetCanTakeDamage(bool canTake) => _canTakeDamage = canTake;
         // 上一次实际承受的伤害（过完闪避/护甲/抗性后的最终值）。时间残影化治疗精灵时按此 × 系数回血。
         public float lastDamageTaken { get; protected set; }
         [Tooltip("兜底最大生命：仅当本实体【没有】Entity_Stats 时生效。挂了 Entity_Stats（玩家/敌人）时，" +
@@ -79,6 +83,7 @@ namespace Game.Core
         public virtual bool TakeDamage(float physicalDamage, float elementalDamage, ElementType element, Transform damageDealer)
         {
             if (isDead) return false;
+            if (!_canTakeDamage) return false; // 无敌（领域升空等）：直接判未命中
 
             // 闪避判定：躲开则不受伤、不击退、不触发异常状态
             if (_stats != null && Random.value < _stats.GetEvasion())

@@ -23,6 +23,7 @@ namespace Game.Core
         public const string CounterAttack = "CounterAttack";
         public const string Dead = "Dead";
         public const string SwordThrow = "SwordThrow";   // §12 投剑瞄准/投掷
+        public const string Domain = "Domain";           // §12 领域展开升空悬停态
 
         // --- Enemy state bool parameters ---
         public const string Idle = "Idle";

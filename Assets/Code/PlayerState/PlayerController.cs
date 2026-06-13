@@ -62,6 +62,9 @@ namespace Game.Player
         private float _timeJumpWasPressed;
 
         public bool CanDash => _dashCooldownTimer <= 0;
+
+        // §12 领域升空态用：向上射线探顶的地面层掩码（与碰撞检测同一层）。
+        public LayerMask GroundMask => groundLayer;
         #endregion
 
         #region Events
