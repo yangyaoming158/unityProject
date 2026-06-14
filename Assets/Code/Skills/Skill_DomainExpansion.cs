@@ -21,12 +21,12 @@ namespace Game.Skills
 
         [Header("Shard Spam 档")]
         [SerializeField] private int shardsToCast = 10;
-        [SerializeField] private float shardCastDomainSlow = 1f;
+        [SerializeField] private float shardCastDomainSlow = .8f; // 80%：域内敌人重度减速但仍可动（原 1f=完全定身）
         [SerializeField] private float shardCastDomainDuration = 8f;
 
         [Header("Echo Spam 档")]
         [SerializeField] private int echoToCast = 8;
-        [SerializeField] private float echoCastDomainSlow = 1f;
+        [SerializeField] private float echoCastDomainSlow = .8f;  // 80%：域内敌人重度减速但仍可动（原 1f=完全定身）
         [SerializeField] private float echoCastDomainDuration = 6f;
 
         [Header("Domain 通用")]

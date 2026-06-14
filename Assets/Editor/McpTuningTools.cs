@@ -1993,6 +1993,101 @@ public static class McpTuningTools
         return g >= 0 ? (LayerMask)(1 << g) : (LayerMask)0;
     }
 
+    // --------------------------- §12 残影消失烟雾 VFX ---------------------------
+    // 把导入的 12 帧烟雾（Assets/Art/VFX/SmokeCloud/Smoke VFX B1..B12）打包成一次性序列帧 VFX 预制体
+    // （VFX_SpriteSheetPlayer 播完自毁），并接到残影预制体的 onDeathVfx —— 取代原先复用的碎片爆炸，
+    // 让残影消失为"一团烟雾"。残影"被打第一下即消失"由代码 SkillObject_Health.TakeDamage 负责。
+    private const string SmokeCloudDir = "Assets/Art/VFX/SmokeCloud";
+    private const string EchoVanishVfxPrefabPath = VfxPrefabDir + "/VFX_TimeEchoVanish.prefab";
+
+    [MenuItem("Tools/MCP Tuning/§12 - Build Time Echo Vanish VFX")]
+    public static void BuildTimeEchoVanishVfx()
+    {
+        // 1. 收集 12 帧烟雾（每帧独立 PNG），按文件名尾部数字排序 B1..B12（防字符串排序把 B10 排到 B1 后）
+        var entries = new System.Collections.Generic.List<(int order, Sprite sprite)>();
+        foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { SmokeCloudDir }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            Sprite sp = null;
+            foreach (var a in AssetDatabase.LoadAllAssetsAtPath(path)) if (a is Sprite s) { sp = s; break; }
+            if (sp == null) continue;
+            entries.Add((ExtractTrailingInt(System.IO.Path.GetFileNameWithoutExtension(path)), sp));
+        }
+        if (entries.Count == 0)
+        {
+            Debug.LogError($"[MCP] 烟雾帧缺失：{SmokeCloudDir}（确认 12 张 Smoke VFX B*.png 已拷入并 Refresh）");
+            return;
+        }
+        entries.Sort((a, b) => a.order.CompareTo(b.order));
+        var frames = entries.ConvertAll(e => e.sprite).ToArray();
+
+        // 2. 组装 GameObject：SpriteRenderer + 一次性序列帧播放器（播完自毁）
+        var go = new GameObject("VFX_TimeEchoVanish", typeof(SpriteRenderer), typeof(VFX_SpriteSheetPlayer));
+        go.transform.localScale = Vector3.one * 1.5f;      // 对齐教程 VFX_SmokeCloud 根缩放（烟雾 PPU 32）
+        var sr = go.GetComponent<SpriteRenderer>();
+        sr.sprite = frames[0];
+        sr.sortingOrder = 50;                              // 盖在角色/残影之上
+        sr.color = new Color(0.75f, 0.9f, 1f, 1f);         // 微染时间残影的青蓝调，与分身呼应
+        var player = go.GetComponent<VFX_SpriteSheetPlayer>();
+        player.SetFrames(frames);
+        var soP = new SerializedObject(player);
+        var fr = soP.FindProperty("frameRate"); if (fr != null) fr.floatValue = 15f; // 对齐教程 anim 采样率
+        soP.ApplyModifiedProperties();
+
+        // 3. 存成预制体
+        EnsureFolder(VfxPrefabDir);
+        var prefab = PrefabUtility.SaveAsPrefabAsset(go, EchoVanishVfxPrefabPath);
+        Object.DestroyImmediate(go);
+
+        // 4. 接到残影预制体的 onDeathVfx（改预制体资产：LoadPrefabContents→改→SaveAsPrefabAsset；
+        //    切勿对预制体实例用 update_component，会新增重复组件，见 CLAUDE.md §12 踩坑）
+        var contents = PrefabUtility.LoadPrefabContents(EchoPrefabPath);
+        var echo = contents != null ? contents.GetComponent<SkillObject_TimeEcho>() : null;
+        if (echo != null)
+        {
+            var soEcho = new SerializedObject(echo);
+            var p = soEcho.FindProperty("onDeathVfx");
+            if (p != null) { p.objectReferenceValue = prefab; soEcho.ApplyModifiedProperties(); }
+            PrefabUtility.SaveAsPrefabAsset(contents, EchoPrefabPath);
+        }
+        if (contents != null) PrefabUtility.UnloadPrefabContents(contents);
+
+        Debug.Log($"[MCP] 残影消失烟雾 VFX 已生成（{frames.Length} 帧）：{EchoVanishVfxPrefabPath}；已接到残影 onDeathVfx（取代碎片爆炸）。");
+    }
+
+    // 取文件名尾部连续数字（"Smoke VFX B12" → 12），把分帧 PNG 排成正确播放序。
+    private static int ExtractTrailingInt(string s)
+    {
+        int i = s.Length;
+        while (i > 0 && char.IsDigit(s[i - 1])) i--;
+        return i < s.Length && int.TryParse(s.Substring(i), out int n) ? n : 0;
+    }
+
+    // --------------------------- §12 领域刷屏档减速调参 ---------------------------
+    // 把 EchoSpam/ShardSpam 对域内敌人的减速从教程的 100%(完全定身，animator.speed→0 连死亡动画都冻住) 降到 80%，
+    // 让敌人仍能缓慢移动/攻击（用户取向）。改 Player 预制体上 Skill_DomainExpansion 的两个序列化值（运行时取此值）。
+    [MenuItem("Tools/MCP Tuning/§12 - Set Domain Spam Slow 80%")]
+    public static void SetDomainSpamSlow()
+    {
+        var contents = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+        var domain = contents != null ? contents.GetComponentInChildren<Skill_DomainExpansion>(true) : null;
+        if (domain == null)
+        {
+            if (contents != null) PrefabUtility.UnloadPrefabContents(contents);
+            Debug.LogError("[MCP] Player 预制体下找不到 Skill_DomainExpansion，请先跑 §12 - Attach Domain Skill (Player)。");
+            return;
+        }
+        var so = new SerializedObject(domain);
+        var echo = so.FindProperty("echoCastDomainSlow");
+        var shard = so.FindProperty("shardCastDomainSlow");
+        if (echo != null) echo.floatValue = 0.8f;
+        if (shard != null) shard.floatValue = 0.8f;
+        so.ApplyModifiedProperties();
+        PrefabUtility.SaveAsPrefabAsset(contents, PlayerPrefabPath);
+        PrefabUtility.UnloadPrefabContents(contents);
+        Debug.Log("[MCP] 领域刷屏档（Echo/Shard Spam）减速已设为 80%：域内敌人不再完全定身，仍可缓慢移动/攻击。");
+    }
+
     // 把 §10 的 5 个 Time Echo 节点 SkillDataSO 的 upgradeData 重映射到对应升级档（之前全是 None=空操作）。
     [MenuItem("Tools/MCP Tuning/§12 - Wire Time Echo Upgrades")]
     public static void WireTimeEchoUpgrades()

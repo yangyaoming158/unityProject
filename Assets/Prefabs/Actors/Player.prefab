@@ -402,10 +402,10 @@ MonoBehaviour:
   slowDownPercent: 0.8
   slowDownDomainDuration: 5
   shardsToCast: 10
-  shardCastDomainSlow: 1
+  shardCastDomainSlow: 0.8
   shardCastDomainDuration: 8
   echoToCast: 8
-  echoCastDomainSlow: 1
+  echoCastDomainSlow: 0.8
   echoCastDomainDuration: 6
   maxDomainSize: 10
   expandSpeed: 3

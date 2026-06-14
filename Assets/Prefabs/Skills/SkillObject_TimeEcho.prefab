@@ -299,7 +299,7 @@ MonoBehaviour:
   targetCheck: {fileID: 1985992824070614778}
   checkRadius: 1.2
   wispMoveSpeed: 15
-  onDeathVfx: {fileID: 4475532524884664305, guid: 52be18eada708a1448b8ee9ddabef473, type: 3}
+  onDeathVfx: {fileID: 7676634313967042154, guid: 604ed0beb02abe04abbce2edd07c55c4, type: 3}
   whatIsGround:
     serializedVersion: 2
     m_Bits: 128

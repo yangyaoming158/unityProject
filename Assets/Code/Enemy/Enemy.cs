@@ -69,6 +69,9 @@ namespace Game.Enemy
 
         public override void EnterDeath()
         {
+            // 死亡前先解除任何减速（领域 hold 减速 / 冰冻）：否则 animator.speed 被压到 0（领域刷屏档 100% 减速）
+            // 会把死亡动画冻住，直到领域结束 StopSlowDown 还原才补播——并非预期。死亡即还原 → 死亡动画即时播放。
+            StopSlowDown();
             base.EnterDeath();
             stateMachine.ChangeState(deadState);
             stateMachine.SwitchOffStateMachine();

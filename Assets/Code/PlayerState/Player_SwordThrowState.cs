@@ -36,8 +36,7 @@ namespace Game.Player
 
             Vector2 dir = DirectionToAim();
 
-            // 站定瞄准：清水平速度、朝鼠标翻转、刷新轨迹
-            Core.SetRigidbodyVelocity(0, Core.Rb.linearVelocity.y);
+            // 站定瞄准：朝鼠标翻转、刷新轨迹（速度/重力在 PhysicsUpdate 处理）
             FaceAim(dir.x);
             sword.PredictTrajectory(dir);
 
@@ -53,6 +52,18 @@ namespace Game.Player
 
             if (stateTimer < 0)
                 stateMachine.ChangeState(player.idleState);
+        }
+
+        public override void PhysicsUpdate()
+        {
+            base.PhysicsUpdate();
+
+            // 站定瞄准：清水平速度，但仍施加本项目的手动重力 —— 否则空中瞄准会保留起跳速度、
+            // 零重力一路飙升到跳不到的高度（投剑 bug 根因）。先把水平速度清零并同步 _frameVelocity，
+            // 再走重力，使空中瞄准自然走抛物线下落。
+            Core.SetRigidbodyVelocity(0, Core.Rb.linearVelocity.y);
+            Core.HandleGravity();
+            Core.ApplyMovement();
         }
 
         public override void Exit()
