@@ -2545,5 +2545,106 @@ public static class McpTuningTools
         foreach (var c in tr.conditions)
             sb.AppendLine($"{indent}   cond: {c.parameter} {c.mode} {c.threshold}");
     }
+
+    // ============================ §13 背包 / 物品（C1 数据层 demo） ============================
+    private const string ItemDataDir = "Assets/Data/Items";
+    private const string ItemIconAtlasPath = "Assets/Art/Items/TransparentIcons.png";
+    private const string ItemPickupDir = "Assets/Prefabs/Items";
+    private const string ItemPickupPrefabPath = ItemPickupDir + "/Object_ItemPickup.prefab";
+
+    // 取图标图集里第 index 个精灵（按名字尾部数字 _0.._285 排序）。
+    private static Sprite ItemIconAt(int index)
+    {
+        var sprites = new System.Collections.Generic.List<Sprite>();
+        foreach (var a in AssetDatabase.LoadAllAssetsAtPath(ItemIconAtlasPath))
+            if (a is Sprite sp) sprites.Add(sp);
+        sprites.Sort((x, y) => ExtractTrailingInt(x.name).CompareTo(ExtractTrailingInt(y.name)));
+        if (sprites.Count == 0) return null;
+        return sprites[Mathf.Clamp(index, 0, sprites.Count - 1)];
+    }
+
+    // C1 一键 demo：示例物品 SO + Player 挂 Inventory_Player + 拾取物预制体 + 场景放 3 件，供试玩（运行时看 itemList）。
+    [MenuItem("Tools/MCP Tuning/§13 - Build C1 Demo (Items + Inventory + Pickups)")]
+    public static void BuildInventoryC1Demo()
+    {
+        int iconCount = 0;
+        foreach (var a in AssetDatabase.LoadAllAssetsAtPath(ItemIconAtlasPath)) if (a is Sprite) iconCount++;
+
+        // 1) 示例物品 SO（材料 / 装备 / 消耗品）
+        EnsureFolder(ItemDataDir);
+        var material = MakeItemSO<Game.Inventory.ItemDataSO>("Material - Iron Ore", "Iron Ore", Game.Inventory.ItemType.Material, 20, ItemIconAt(20));
+        var sword = MakeItemSO<Game.Inventory.EquipmentDataSO>("Equipment - Iron Sword", "Iron Sword", Game.Inventory.ItemType.Weapon, 1, ItemIconAt(200));
+        sword.modifiers = new Game.Inventory.ItemModifier[]
+        {
+            new Game.Inventory.ItemModifier { statType = StatType.Damage, value = 10 },
+            new Game.Inventory.ItemModifier { statType = StatType.Strength, value = 3 },
+        };
+        EditorUtility.SetDirty(sword);
+        var potion = MakeItemSO<Game.Inventory.ConsumableItemDataSO>("Consumable - Health Potion", "Health Potion", Game.Inventory.ItemType.Consumable, 10, ItemIconAt(0));
+        AssetDatabase.SaveAssets();
+
+        // 2) Player 预制体挂 Inventory_Player（4 装备槽：武器/护甲/饰品×2）
+        var root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+        if (root == null) { Debug.LogError($"[MCP] 找不到玩家预制体：{PlayerPrefabPath}"); return; }
+        var inv = root.GetComponent<Game.Inventory.Inventory_Player>();
+        if (inv == null) inv = root.AddComponent<Game.Inventory.Inventory_Player>();
+        inv.maxInventorySize = 20;
+        inv.equipList = new System.Collections.Generic.List<Game.Inventory.Inventory_EquipmentSlot>
+        {
+            new Game.Inventory.Inventory_EquipmentSlot { slotType = Game.Inventory.ItemType.Weapon },
+            new Game.Inventory.Inventory_EquipmentSlot { slotType = Game.Inventory.ItemType.Armor },
+            new Game.Inventory.Inventory_EquipmentSlot { slotType = Game.Inventory.ItemType.Trinket },
+            new Game.Inventory.Inventory_EquipmentSlot { slotType = Game.Inventory.ItemType.Trinket },
+        };
+        EditorUtility.SetDirty(inv);
+        PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
+        PrefabUtility.UnloadPrefabContents(root);
+
+        // 3) 拾取物预制体（触发器 + Object_ItemPickup，默认 potion）
+        EnsureFolder(ItemPickupDir);
+        var pickupGo = new GameObject("Object_ItemPickup", typeof(SpriteRenderer), typeof(CircleCollider2D), typeof(Game.Inventory.Object_ItemPickup));
+        var pcol = pickupGo.GetComponent<CircleCollider2D>(); pcol.isTrigger = true; pcol.radius = 0.5f;
+        pickupGo.GetComponent<SpriteRenderer>().sortingOrder = 5;
+        SetPickupItem(pickupGo, potion);
+        var pickupPrefab = PrefabUtility.SaveAsPrefabAsset(pickupGo, ItemPickupPrefabPath);
+        Object.DestroyImmediate(pickupGo);
+
+        // 4) 场景里玩家附近放三件拾取物便于试玩
+        var player = Object.FindFirstObjectByType<Game.Player.Player>();
+        Vector3 basePos = player != null ? player.transform.position : Vector3.zero;
+        PlacePickupInstance(pickupPrefab, basePos + new Vector3(2f, 0.5f, 0f), material);
+        PlacePickupInstance(pickupPrefab, basePos + new Vector3(3.2f, 0.5f, 0f), sword);
+        PlacePickupInstance(pickupPrefab, basePos + new Vector3(4.4f, 0.5f, 0f), potion);
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes();
+
+        Debug.Log($"[MCP] §13 C1 demo 已建：图集 {iconCount} 图标；3 示例物品 SO（{ItemDataDir}）+ Player 挂 Inventory_Player（4 装备槽）+ 拾取物预制体 + 场景放 3 件。试玩：走过去拾取，运行时看 Player 的 Inventory_Player.itemList；图标可在 SO 改 index。");
+    }
+
+    private static T MakeItemSO<T>(string fileName, string itemName, Game.Inventory.ItemType type, int maxStack, Sprite icon) where T : Game.Inventory.ItemDataSO
+    {
+        string path = ItemDataDir + "/" + fileName + ".asset";
+        var so = AssetDatabase.LoadAssetAtPath<T>(path);
+        if (so == null) { so = ScriptableObject.CreateInstance<T>(); AssetDatabase.CreateAsset(so, path); }
+        so.itemName = itemName; so.itemType = type; so.maxStackSize = maxStack; so.itemIcon = icon;
+        EditorUtility.SetDirty(so);
+        return so;
+    }
+
+    private static void SetPickupItem(GameObject pickupGo, Game.Inventory.ItemDataSO data)
+    {
+        var so = new SerializedObject(pickupGo.GetComponent<Game.Inventory.Object_ItemPickup>());
+        var p = so.FindProperty("itemData");
+        if (p != null) { p.objectReferenceValue = data; so.ApplyModifiedProperties(); }
+        var sr = pickupGo.GetComponent<SpriteRenderer>();
+        if (sr != null && data != null && data.itemIcon != null) sr.sprite = data.itemIcon;
+    }
+
+    private static void PlacePickupInstance(GameObject prefab, Vector3 pos, Game.Inventory.ItemDataSO data)
+    {
+        var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        inst.transform.position = pos;
+        SetPickupItem(inst, data);
+    }
 }
 #endif

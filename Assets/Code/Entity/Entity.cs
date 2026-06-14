@@ -16,6 +16,8 @@ namespace Game.Core
         public Animator animator { get; private set; }
         // 战斗属性集合（可空：箱子等非战斗实体没有此组件）
         public Entity_Stats Stats { get; private set; }
+        // 血量组件（可空）：§13 装备换装保血量百分比 / 消耗品回血直接走它，免到处 GetComponent
+        public Entity_Health Health { get; private set; }
         #endregion
 
         private Coroutine _knockbackCo;
@@ -28,6 +30,7 @@ namespace Game.Core
             Rb = GetComponent<Rigidbody2D>();
             animator = GetComponentInChildren<Animator>();
             Stats = GetComponent<Entity_Stats>();
+            Health = GetComponent<Entity_Health>();
 
             // 初始化状态机
             stateMachine = new StateMachine();

@@ -587,6 +587,7 @@ GameObject:
   - component: {fileID: 4245087899415332857}
   - component: {fileID: 7017119574677392665}
   - component: {fileID: 5312998912520318482}
+  - component: {fileID: 3273406505508345989}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -879,6 +880,41 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cc9339bfe747b7e438288f0a878ab68a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &3273406505508345989
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5956535996003145083}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 23157f78349499444af093e26b148d44, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  maxInventorySize: 20
+  itemList: []
+  equipList:
+  - slotType: 1
+    equipedItem:
+      itemData: {fileID: 0}
+      stackSize: 0
+      itemEffect: {fileID: 0}
+  - slotType: 2
+    equipedItem:
+      itemData: {fileID: 0}
+      stackSize: 0
+      itemEffect: {fileID: 0}
+  - slotType: 3
+    equipedItem:
+      itemData: {fileID: 0}
+      stackSize: 0
+      itemEffect: {fileID: 0}
+  - slotType: 3
+    equipedItem:
+      itemData: {fileID: 0}
+      stackSize: 0
+      itemEffect: {fileID: 0}
 --- !u!1 &6365526287399666161
 GameObject:
   m_ObjectHideFlags: 0
