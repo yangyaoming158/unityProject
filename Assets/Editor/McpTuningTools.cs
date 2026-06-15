@@ -2801,5 +2801,162 @@ public static class McpTuningTools
         so.ApplyModifiedProperties();
         return slotComp;
     }
+
+    // 给一个面板叠一层 art-deco 9-slice 边框（在文字/内容下层，仅作装饰，不挡点击）。
+    private static void AddArtDecoFrame(RectTransform parent)
+    {
+        var frame = LoadSubSprite("Assets/Art/UI/artdecoUI_PIPO_tr.png", "artdecoUI_PIPO_tr_14");
+        if (frame == null) return;
+        var frameRT = NewUIChild("Frame", parent);
+        frameRT.anchorMin = Vector2.zero; frameRT.anchorMax = Vector2.one;
+        frameRT.offsetMin = Vector2.zero; frameRT.offsetMax = Vector2.zero;
+        var fimg = frameRT.gameObject.AddComponent<Image>();
+        fimg.sprite = frame; fimg.type = Image.Type.Sliced; fimg.color = Color.white;
+        fimg.raycastTarget = false; fimg.pixelsPerUnitMultiplier = 1f;
+    }
+
+    // C4-1：物品悬浮提示（名称/类型/详情 + art-deco 框）+ 接 UI_Root.itemToolTip。hover 背包/装备格时显示。幂等。
+    [MenuItem("Tools/MCP Tuning/§13 - Build Item ToolTip")]
+    public static void BuildItemToolTip()
+    {
+        var canvasGO = GameObject.Find("UI_Canvas");
+        if (canvasGO == null) { Debug.LogError("[MCP] 无 UI_Canvas"); return; }
+
+        var old = canvasGO.GetComponentInChildren<UI_ItemToolTip>(true);
+        if (old != null) Object.DestroyImmediate(old.gameObject);
+
+        var tip = NewUIChild("ItemToolTip", canvasGO.transform);
+        tip.anchorMin = tip.anchorMax = tip.pivot = new Vector2(0.5f, 0.5f);
+        tip.sizeDelta = new Vector2(360, 300);
+        var bg = tip.gameObject.AddComponent<Image>();
+        bg.color = new Color(0.10f, 0.085f, 0.07f, 0.97f);
+        AddArtDecoFrame(tip);
+
+        var nameTmp = AddTMP(tip, "Name", 28, FontStyles.Bold, new Vector2(0, 118), new Vector2(320, 40));
+        nameTmp.alignment = TextAlignmentOptions.Top;
+        var typeTmp = AddTMP(tip, "Type", 18, FontStyles.Italic, new Vector2(0, 86), new Vector2(320, 26));
+        typeTmp.alignment = TextAlignmentOptions.Top; typeTmp.color = new Color(0.72f, 0.7f, 0.62f, 1f);
+        var infoTmp = AddTMP(tip, "Info", 18, FontStyles.Normal, new Vector2(0, -28), new Vector2(320, 190));
+        infoTmp.alignment = TextAlignmentOptions.TopLeft;
+
+        var itemTip = tip.gameObject.AddComponent<UI_ItemToolTip>();
+        var so = new SerializedObject(itemTip);
+        so.FindProperty("itemName").objectReferenceValue = nameTmp;
+        so.FindProperty("itemType").objectReferenceValue = typeTmp;
+        so.FindProperty("itemInfo").objectReferenceValue = infoTmp;
+        so.ApplyModifiedProperties();
+
+        tip.SetAsLastSibling();
+        var root = canvasGO.GetComponent<UI_Root>();
+        var soRoot = new SerializedObject(root);
+        var p = soRoot.FindProperty("itemToolTip");
+        if (p != null) { p.objectReferenceValue = itemTip; soRoot.ApplyModifiedProperties(); }
+
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] §13 物品 ToolTip 已建并接 UI_Root.itemToolTip（编辑器内可见，运行时自隐于屏外，hover 格子才出现）。");
+    }
+
+    // C4-2：角色属性面板（背包左侧 12 行属性，VerticalLayoutGroup）+ 属性 ToolTip + 接 UI_Inventory.uiStatSlotParent / UI_Root.statToolTip。幂等。
+    [MenuItem("Tools/MCP Tuning/§13 - Build Character Stats UI")]
+    public static void BuildCharacterStatsUI()
+    {
+        var canvasGO = GameObject.Find("UI_Canvas");
+        if (canvasGO == null) { Debug.LogError("[MCP] 无 UI_Canvas"); return; }
+        var uiInventory = canvasGO.GetComponentInChildren<UI_Inventory>(true);
+        if (uiInventory == null) { Debug.LogError("[MCP] 无 UI_Inventory，先跑 §13 - Build Inventory UI"); return; }
+        var panel = uiInventory.GetComponent<RectTransform>();
+
+        var oldPanel = panel.Find("CharacterPanel");
+        if (oldPanel != null) Object.DestroyImmediate(oldPanel.gameObject);
+        var oldTip = canvasGO.GetComponentInChildren<UI_StatToolTip>(true);
+        if (oldTip != null) Object.DestroyImmediate(oldTip.gameObject);
+
+        // 角色属性面板（背包面板左侧子面板，随背包一起开关）
+        var charPanel = NewUIChild("CharacterPanel", panel);
+        charPanel.anchorMin = charPanel.anchorMax = charPanel.pivot = new Vector2(0.5f, 0.5f);
+        charPanel.sizeDelta = new Vector2(360, 680);
+        charPanel.anchoredPosition = new Vector2(-470, 0);
+        var cbg = charPanel.gameObject.AddComponent<Image>();
+        cbg.color = new Color(0.10f, 0.085f, 0.07f, 0.97f);
+        AddArtDecoFrame(charPanel);
+
+        var ctitle = AddTMP(charPanel, "Title", 28, FontStyles.Bold, new Vector2(0, 308), new Vector2(330, 40));
+        ctitle.text = "Character"; ctitle.alignment = TextAlignmentOptions.Center;
+
+        // 属性行容器（竖排自动布局）
+        var listRT = NewUIChild("StatSlotParent", charPanel);
+        listRT.anchorMin = new Vector2(0.5f, 1f); listRT.anchorMax = new Vector2(0.5f, 1f); listRT.pivot = new Vector2(0.5f, 1f);
+        listRT.sizeDelta = new Vector2(336, 600);
+        listRT.anchoredPosition = new Vector2(0, -64);
+        var vlg = listRT.gameObject.AddComponent<VerticalLayoutGroup>();
+        vlg.spacing = 4; vlg.padding = new RectOffset(6, 6, 4, 4);
+        vlg.childControlWidth = true; vlg.childControlHeight = false;
+        vlg.childForceExpandWidth = true; vlg.childForceExpandHeight = false;
+        vlg.childAlignment = TextAnchor.UpperCenter;
+
+        var stats = new[]
+        {
+            StatType.Strength, StatType.Agility, StatType.Intelligence, StatType.Vitality,
+            StatType.Damage, StatType.CritChance, StatType.CritPower, StatType.AttackSpeed,
+            StatType.MaxHealth, StatType.HealthRegen, StatType.Armor, StatType.Evasion,
+        };
+        foreach (var st in stats) CreateStatSlot(listRT, st);
+
+        var soInv = new SerializedObject(uiInventory);
+        var pp = soInv.FindProperty("uiStatSlotParent");
+        if (pp != null) { pp.objectReferenceValue = listRT; soInv.ApplyModifiedProperties(); }
+
+        // 属性 ToolTip
+        var tip = NewUIChild("StatToolTip", canvasGO.transform);
+        tip.anchorMin = tip.anchorMax = tip.pivot = new Vector2(0.5f, 0.5f);
+        tip.sizeDelta = new Vector2(380, 170);
+        var tbg = tip.gameObject.AddComponent<Image>();
+        tbg.color = new Color(0.10f, 0.085f, 0.07f, 0.97f);
+        AddArtDecoFrame(tip);
+        var tipText = AddTMP(tip, "Text", 18, FontStyles.Normal, Vector2.zero, new Vector2(344, 150));
+        tipText.alignment = TextAlignmentOptions.Center;
+        var statTip = tip.gameObject.AddComponent<UI_StatToolTip>();
+        tip.SetAsLastSibling();
+
+        var root = canvasGO.GetComponent<UI_Root>();
+        var soRoot = new SerializedObject(root);
+        var sp = soRoot.FindProperty("statToolTip");
+        if (sp != null) { sp.objectReferenceValue = statTip; soRoot.ApplyModifiedProperties(); }
+
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] §13 角色属性 UI 已建：背包左侧 12 行属性 + 接 UI_Inventory.uiStatSlotParent + StatToolTip。装备/卸下后数值实时变；hover 行看说明。");
+    }
+
+    // 一行属性：名称(左) + 数值(右) + 行底接收 hover，接 UI_StatSlot 的序列化字段（statSlotType/statName/statValue）。
+    private static void CreateStatSlot(RectTransform parent, StatType type)
+    {
+        var row = NewUIChild("UI_StatSlot - " + type, parent);
+        row.sizeDelta = new Vector2(320, 40);
+        var rowBg = row.gameObject.AddComponent<Image>();
+        rowBg.color = new Color(0.16f, 0.14f, 0.12f, 0.55f); // 行底（raycastTarget 默认 true，接收 hover）
+        var le = row.gameObject.AddComponent<LayoutElement>();
+        le.minHeight = 40; le.preferredHeight = 40;
+        var slot = row.gameObject.AddComponent<UI_StatSlot>();
+
+        var nameTmp = AddTMP(row, "Name", 18, FontStyles.Normal, Vector2.zero, new Vector2(210, 36));
+        var nameRT = nameTmp.GetComponent<RectTransform>();
+        nameRT.anchorMin = new Vector2(0, 0.5f); nameRT.anchorMax = new Vector2(0, 0.5f); nameRT.pivot = new Vector2(0, 0.5f);
+        nameRT.anchoredPosition = new Vector2(12, 0);
+        nameTmp.alignment = TextAlignmentOptions.Left;
+        nameTmp.text = UI_StatSlot.GetStatDisplayName(type);
+
+        var valTmp = AddTMP(row, "Value", 18, FontStyles.Bold, Vector2.zero, new Vector2(90, 36));
+        var valRT = valTmp.GetComponent<RectTransform>();
+        valRT.anchorMin = new Vector2(1, 0.5f); valRT.anchorMax = new Vector2(1, 0.5f); valRT.pivot = new Vector2(1, 0.5f);
+        valRT.anchoredPosition = new Vector2(-12, 0);
+        valTmp.alignment = TextAlignmentOptions.Right;
+        valTmp.text = "0";
+
+        var so = new SerializedObject(slot);
+        so.FindProperty("statSlotType").enumValueIndex = (int)type;
+        so.FindProperty("statName").objectReferenceValue = nameTmp;
+        so.FindProperty("statValue").objectReferenceValue = valTmp;
+        so.ApplyModifiedProperties();
+    }
 }
 #endif

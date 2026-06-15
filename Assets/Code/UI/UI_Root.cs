@@ -14,6 +14,8 @@ namespace Game.UI
 
         [Space]
         public UI_Inventory inventory;   // §13 背包面板（I 键开关）
+        public UI_ItemToolTip itemToolTip;   // §13-C4 物品悬浮提示（自隐于屏外，hover 时出现）
+        public UI_StatToolTip statToolTip;   // §13-C4 属性悬浮说明
         private bool inventoryEnabled;
 
         private void Awake()
@@ -21,6 +23,8 @@ namespace Game.UI
             skillToolTip = GetComponentInChildren<UI_SkillToolTip>(true);
             skillTree = GetComponentInChildren<UI_SkillTree>(true);
             inventory = GetComponentInChildren<UI_Inventory>(true);
+            itemToolTip = GetComponentInChildren<UI_ItemToolTip>(true);
+            statToolTip = GetComponentInChildren<UI_StatToolTip>(true);
 
             // 运行时默认关闭技能树/背包（编辑器里保持可见以便搭建）；之后 K/I 键开/关
             if (skillTree != null) skillTree.gameObject.SetActive(false);
@@ -59,6 +63,10 @@ namespace Game.UI
         {
             inventoryEnabled = enabled;
             if (inventory != null) inventory.gameObject.SetActive(enabled);
+            // 关/开背包时强制收起物品/属性提示：避免"鼠标 hover 着不动直接 ESC 关面板 → slot 被禁用收不到
+            // OnPointerExit → 提示卡在主界面"。与技能树 SetSkillTreeUI 同样的处理。
+            if (itemToolTip != null) itemToolTip.ShowToolTip(false, null);
+            if (statToolTip != null) statToolTip.ShowToolTip(false, null);
         }
     }
 }

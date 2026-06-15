@@ -43,6 +43,16 @@ namespace Game.UI
             {
                 inventory.TryEquipItem(itemInSlot); // 武器/护甲/饰品 → 穿戴
             }
+
+            RefreshToolTipAfterAction();
+        }
+
+        /// 点击操作（使用/穿戴/卸下）后刷新提示：本格可能已变空或换了物品，避免提示停留在旧物品上。
+        protected void RefreshToolTipAfterAction()
+        {
+            if (ui == null || ui.itemToolTip == null) return;
+            if (itemInSlot != null) ui.itemToolTip.ShowToolTip(true, rect, itemInSlot);
+            else ui.itemToolTip.ShowToolTip(false, null);
         }
 
         /// 用一件物品（或 null = 清空）刷新本格子的图标与堆叠数字。
@@ -69,12 +79,13 @@ namespace Game.UI
 
         public virtual void OnPointerEnter(PointerEventData eventData)
         {
-            // §13-C4：悬浮显示物品提示（ui.itemToolTip.ShowToolTip(true, rect, itemInSlot)）
+            if (itemInSlot == null || ui == null || ui.itemToolTip == null) return;
+            ui.itemToolTip.ShowToolTip(true, rect, itemInSlot);
         }
 
         public virtual void OnPointerExit(PointerEventData eventData)
         {
-            // §13-C4：隐藏物品提示
+            if (ui != null && ui.itemToolTip != null) ui.itemToolTip.ShowToolTip(false, null);
         }
     }
 }

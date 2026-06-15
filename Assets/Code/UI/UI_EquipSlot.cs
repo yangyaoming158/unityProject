@@ -16,6 +16,7 @@ namespace Game.UI
         {
             if (itemInSlot == null || inventory == null) return;
             inventory.UnequipItem(itemInSlot); // 点装备槽 → 卸回背包，移除其属性修饰器
+            RefreshToolTipAfterAction();        // 卸下后本槽变空，收起提示
         }
 
         private void OnValidate()

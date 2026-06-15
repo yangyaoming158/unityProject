@@ -14,11 +14,16 @@ namespace Game.UI
 
         [SerializeField] private Transform uiItemSlotParent;
         [SerializeField] private UI_EquipSlotParent uiEquipSlotParent; // §13-C3 装备槽容器
+        [SerializeField] private Transform uiStatSlotParent;           // §13-C4 角色属性面板
+
+        private UI_StatSlot[] uiStatSlots;
 
         private void Awake()
         {
             if (uiItemSlotParent != null)
                 uiItemSlots = uiItemSlotParent.GetComponentsInChildren<UI_ItemSlot>(true);
+            if (uiStatSlotParent != null)
+                uiStatSlots = uiStatSlotParent.GetComponentsInChildren<UI_StatSlot>(true);
 
             inventory = FindFirstObjectByType<Inventory_Player>();
             if (inventory != null)
@@ -38,6 +43,15 @@ namespace Game.UI
             UpdateInventorySlots();
             if (uiEquipSlotParent != null)
                 uiEquipSlotParent.UpdateEquipmentSlots(inventory.equipList);
+            UpdateStatSlots();
+        }
+
+        /// 刷新角色属性面板每一行（装备/卸下改属性后调用）。
+        private void UpdateStatSlots()
+        {
+            if (uiStatSlots == null) return;
+            foreach (var slot in uiStatSlots)
+                slot.UpdateStatValue();
         }
 
         /// 按顺序把 itemList 填进格子；多出来的格子清空。

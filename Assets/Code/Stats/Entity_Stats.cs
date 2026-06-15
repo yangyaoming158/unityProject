@@ -64,15 +64,23 @@ namespace Game.Core
         /// 攻速倍率
         public float GetAttackSpeed() => attackSpeed.GetValue();
 
+        // ---- 展示用派生量（§13-C4 UI 属性面板读；与 GetPhysicalDamage 内部口径一致，避免公式漂移）----
+        /// 物理基础伤害：基础伤害 + 力量（不含暴击 roll）
+        public float GetBaseDamage() => damage.GetValue() + strength.GetValue();
+        /// 暴击率 %（敏捷每点 +0.3）
+        public float GetCritChance() => critChance.GetValue() + agility.GetValue() * 0.3f;
+        /// 暴击伤害 %（150 = 150%，即 1.5 倍）
+        public float GetCritPower() => critPower.GetValue();
+
         /// <summary>
         /// 物理伤害（含力量加成与暴击 roll）。命中端用，受击端再过护甲。
         /// scaleFactor 给普攻/技能各自缩放（§11.8 由 DamageScaleData.physical 提供）。
         /// </summary>
         public float GetPhysicalDamage(out bool isCrit, float scaleFactor = 1f)
         {
-            float baseDamage = damage.GetValue() + strength.GetValue();          // 力量 → 物理
-            float chance = critChance.GetValue() + agility.GetValue() * 0.3f;    // 敏捷 → 暴击率
-            float power = critPower.GetValue() / 100f;                           // 150 → 1.5x
+            float baseDamage = GetBaseDamage();                 // 力量 → 物理
+            float chance = GetCritChance();                     // 敏捷 → 暴击率
+            float power = GetCritPower() / 100f;                // 150 → 1.5x
 
             isCrit = Random.Range(0f, 100f) < chance;
             float final = baseDamage;
