@@ -13,6 +13,7 @@ namespace Game.UI
         private UI_ItemSlot[] uiItemSlots;
 
         [SerializeField] private Transform uiItemSlotParent;
+        [SerializeField] private UI_EquipSlotParent uiEquipSlotParent; // §13-C3 装备槽容器
 
         private void Awake()
         {
@@ -35,6 +36,8 @@ namespace Game.UI
         private void UpdateUI()
         {
             UpdateInventorySlots();
+            if (uiEquipSlotParent != null)
+                uiEquipSlotParent.UpdateEquipmentSlots(inventory.equipList);
         }
 
         /// 按顺序把 itemList 填进格子；多出来的格子清空。

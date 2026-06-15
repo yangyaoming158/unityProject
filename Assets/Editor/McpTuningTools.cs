@@ -2696,7 +2696,7 @@ public static class McpTuningTools
         glg.childAlignment = TextAnchor.UpperCenter;
 
         // 3) 20 个 UI_ItemSlot（= maxInventorySize）
-        for (int i = 0; i < 20; i++) CreateItemSlot(grid);
+        for (int i = 0; i < 20; i++) CreateSlot<UI_ItemSlot>(grid);
 
         // 4) 接 UI_Inventory.uiItemSlotParent
         var soInv = new SerializedObject(uiInventory);
@@ -2717,14 +2717,68 @@ public static class McpTuningTools
         Debug.Log("[MCP] §13 背包 UI 已建：InventoryPanel(art-deco) + 20 格 UI_ItemSlot + 接 UI_Inventory/UI_Root。运行时按 I 开/关；走过拾取物看格子刷新与堆叠数。");
     }
 
-    // 一个背包格子：槽底 Image（接收点击）+ ItemIcon 子图标 + 右下角堆叠数字，接 UI_ItemSlot 的序列化字段。
-    private static void CreateItemSlot(RectTransform parent)
+    // C3：在 C2 背包面板上加一排 4 个装备槽（武器/护甲/饰品×2，顺序须与 equipList 一致）+ 接 UI_Inventory.uiEquipSlotParent。
+    // 顺手把面板加高、标题上移、物品网格下移腾出顶部。运行时点背包里的装备→穿到对应槽；点装备槽→卸下。幂等。
+    [MenuItem("Tools/MCP Tuning/§13 - Build Equipment UI")]
+    public static void BuildEquipmentUI()
     {
-        var slot = NewUIChild("UI_ItemSlot", parent);
+        var canvasGO = GameObject.Find("UI_Canvas");
+        if (canvasGO == null) { Debug.LogError("[MCP] 无 UI_Canvas"); return; }
+        var uiInventory = canvasGO.GetComponentInChildren<UI_Inventory>(true);
+        if (uiInventory == null) { Debug.LogError("[MCP] 无 UI_Inventory，先跑 §13 - Build Inventory UI"); return; }
+        var panel = uiInventory.GetComponent<RectTransform>();
+
+        var existing = panel.GetComponentInChildren<UI_EquipSlotParent>(true);
+        if (existing != null) Object.DestroyImmediate(existing.gameObject);
+
+        // 面板加高 + 标题上移 + 物品网格下移（腾出顶部放装备槽）
+        panel.sizeDelta = new Vector2(560, 680);
+        var titleRT = panel.Find("Title") as RectTransform;
+        if (titleRT != null) titleRT.anchoredPosition = new Vector2(0, 310);
+        var gridRT = panel.Find("ItemSlotParent") as RectTransform;
+        if (gridRT != null) gridRT.anchoredPosition = new Vector2(0, -55);
+
+        // 装备槽父物体（横排 4 槽，顺序 = equipList：武器/护甲/饰品/饰品）
+        var equipParent = NewUIChild("EquipSlotParent", panel);
+        equipParent.anchorMin = equipParent.anchorMax = equipParent.pivot = new Vector2(0.5f, 0.5f);
+        equipParent.sizeDelta = new Vector2(420, 100);
+        equipParent.anchoredPosition = new Vector2(0, 235);
+        var equipParentComp = equipParent.gameObject.AddComponent<UI_EquipSlotParent>();
+
+        var slotTypes = new[]
+        {
+            Game.Inventory.ItemType.Weapon,
+            Game.Inventory.ItemType.Armor,
+            Game.Inventory.ItemType.Trinket,
+            Game.Inventory.ItemType.Trinket,
+        };
+        float[] xs = { -150, -50, 50, 150 };
+        for (int i = 0; i < slotTypes.Length; i++)
+        {
+            var es = CreateSlot<UI_EquipSlot>(equipParent);
+            es.slotType = slotTypes[i];
+            var esRT = es.GetComponent<RectTransform>();
+            esRT.anchorMin = esRT.anchorMax = esRT.pivot = new Vector2(0.5f, 0.5f);
+            esRT.anchoredPosition = new Vector2(xs[i], 0);
+            es.gameObject.name = "UI_EquipSlot - " + slotTypes[i];
+        }
+
+        var so = new SerializedObject(uiInventory);
+        var p = so.FindProperty("uiEquipSlotParent");
+        if (p != null) { p.objectReferenceValue = equipParentComp; so.ApplyModifiedProperties(); }
+
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] §13 装备 UI 已建：顶部 4 装备槽（武器/护甲/饰品×2）+ 接 UI_Inventory.uiEquipSlotParent。运行时点背包里装备→穿戴、点装备槽→卸下；属性随之增减。");
+    }
+
+    // 一个物品/装备格子（泛型 T = UI_ItemSlot 或 UI_EquipSlot）：槽底 Image（接收点击）+ ItemIcon 子图标 + 右下角堆叠数字，接序列化字段。
+    private static T CreateSlot<T>(RectTransform parent) where T : UI_ItemSlot
+    {
+        var slot = NewUIChild(typeof(T).Name, parent);
         slot.sizeDelta = new Vector2(88, 88);
         var slotBg = slot.gameObject.AddComponent<Image>();
         slotBg.color = new Color(0.18f, 0.16f, 0.14f, 0.85f); // 槽底（raycastTarget 默认 true，接收点击）
-        var slotComp = slot.gameObject.AddComponent<UI_ItemSlot>();
+        var slotComp = slot.gameObject.AddComponent<T>();
 
         var icon = NewUIChild("ItemIcon", slot);
         icon.anchorMin = Vector2.zero; icon.anchorMax = Vector2.one;
@@ -2745,6 +2799,7 @@ public static class McpTuningTools
         so.FindProperty("itemIcon").objectReferenceValue = iconImg;
         so.FindProperty("itemStackSize").objectReferenceValue = stack;
         so.ApplyModifiedProperties();
+        return slotComp;
     }
 }
 #endif
