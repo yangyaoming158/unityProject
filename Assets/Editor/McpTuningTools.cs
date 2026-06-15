@@ -2646,5 +2646,105 @@ public static class McpTuningTools
         inst.transform.position = pos;
         SetPickupItem(inst, data);
     }
+
+    // C2：在 UI_Canvas 下建背包面板（art-deco 框 + 5×4=20 格 UI_ItemSlot）+ 接 UI_Inventory / UI_Root。
+    // 运行时按 I 键开关（UI_Root），走过拾取物看格子刷新与堆叠数。幂等：已存在则删旧重建。
+    [MenuItem("Tools/MCP Tuning/§13 - Build Inventory UI")]
+    public static void BuildInventoryUI()
+    {
+        var canvasGO = GameObject.Find("UI_Canvas");
+        if (canvasGO == null) { Debug.LogError("[MCP] 无 UI_Canvas，先跑 Build Skill Tree (Scaffold + Nodes)"); return; }
+
+        var existing = canvasGO.GetComponentInChildren<UI_Inventory>(true);
+        if (existing != null) Object.DestroyImmediate(existing.gameObject);
+
+        // 1) 面板（居中，暗底 + art-deco 9-slice 边框）
+        var panel = NewUIChild("InventoryPanel", canvasGO.transform);
+        panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0.5f, 0.5f);
+        panel.sizeDelta = new Vector2(560, 520);
+        panel.anchoredPosition = Vector2.zero;
+        var panelImg = panel.gameObject.AddComponent<Image>();
+        panelImg.color = new Color(0.10f, 0.085f, 0.07f, 0.97f);
+        var uiInventory = panel.gameObject.AddComponent<UI_Inventory>();
+
+        var frame = LoadSubSprite("Assets/Art/UI/artdecoUI_PIPO_tr.png", "artdecoUI_PIPO_tr_14");
+        if (frame != null)
+        {
+            var frameRT = NewUIChild("Frame", panel);
+            frameRT.anchorMin = Vector2.zero; frameRT.anchorMax = Vector2.one;
+            frameRT.offsetMin = Vector2.zero; frameRT.offsetMax = Vector2.zero;
+            var fimg = frameRT.gameObject.AddComponent<Image>();
+            fimg.sprite = frame; fimg.type = Image.Type.Sliced; fimg.color = Color.white;
+            fimg.raycastTarget = false; fimg.pixelsPerUnitMultiplier = 1f;
+        }
+
+        var title = AddTMP(panel, "Title", 30, FontStyles.Bold, new Vector2(0, 230), new Vector2(520, 44));
+        title.text = "Inventory";
+        title.alignment = TextAlignmentOptions.Center;
+
+        // 2) 格子父物体（GridLayoutGroup，5 列）
+        var grid = NewUIChild("ItemSlotParent", panel);
+        grid.anchorMin = grid.anchorMax = grid.pivot = new Vector2(0.5f, 0.5f);
+        grid.sizeDelta = new Vector2(500, 420);
+        grid.anchoredPosition = new Vector2(0, -20);
+        var glg = grid.gameObject.AddComponent<GridLayoutGroup>();
+        glg.cellSize = new Vector2(88, 88);
+        glg.spacing = new Vector2(10, 10);
+        glg.padding = new RectOffset(6, 6, 6, 6);
+        glg.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+        glg.constraintCount = 5;
+        glg.childAlignment = TextAnchor.UpperCenter;
+
+        // 3) 20 个 UI_ItemSlot（= maxInventorySize）
+        for (int i = 0; i < 20; i++) CreateItemSlot(grid);
+
+        // 4) 接 UI_Inventory.uiItemSlotParent
+        var soInv = new SerializedObject(uiInventory);
+        soInv.FindProperty("uiItemSlotParent").objectReferenceValue = grid;
+        soInv.ApplyModifiedProperties();
+
+        // 5) 接 UI_Root.inventory
+        var root = canvasGO.GetComponent<UI_Root>();
+        if (root != null)
+        {
+            var soRoot = new SerializedObject(root);
+            var p = soRoot.FindProperty("inventory");
+            if (p != null) { p.objectReferenceValue = uiInventory; soRoot.ApplyModifiedProperties(); }
+        }
+
+        panel.SetAsLastSibling();
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] §13 背包 UI 已建：InventoryPanel(art-deco) + 20 格 UI_ItemSlot + 接 UI_Inventory/UI_Root。运行时按 I 开/关；走过拾取物看格子刷新与堆叠数。");
+    }
+
+    // 一个背包格子：槽底 Image（接收点击）+ ItemIcon 子图标 + 右下角堆叠数字，接 UI_ItemSlot 的序列化字段。
+    private static void CreateItemSlot(RectTransform parent)
+    {
+        var slot = NewUIChild("UI_ItemSlot", parent);
+        slot.sizeDelta = new Vector2(88, 88);
+        var slotBg = slot.gameObject.AddComponent<Image>();
+        slotBg.color = new Color(0.18f, 0.16f, 0.14f, 0.85f); // 槽底（raycastTarget 默认 true，接收点击）
+        var slotComp = slot.gameObject.AddComponent<UI_ItemSlot>();
+
+        var icon = NewUIChild("ItemIcon", slot);
+        icon.anchorMin = Vector2.zero; icon.anchorMax = Vector2.one;
+        icon.offsetMin = new Vector2(8, 8); icon.offsetMax = new Vector2(-8, -8);
+        var iconImg = icon.gameObject.AddComponent<Image>();
+        iconImg.preserveAspect = true;
+        iconImg.raycastTarget = false;
+        iconImg.color = Color.clear; // 默认空格子（UpdateSlot 填入后变白）
+
+        var stack = AddTMP(slot, "StackSize", 22, FontStyles.Bold, Vector2.zero, new Vector2(80, 30));
+        var stackRT = stack.GetComponent<RectTransform>();
+        stackRT.anchorMin = stackRT.anchorMax = stackRT.pivot = new Vector2(1f, 0f); // 右下角
+        stackRT.anchoredPosition = new Vector2(-6, 4);
+        stack.alignment = TextAlignmentOptions.BottomRight;
+        stack.text = "";
+
+        var so = new SerializedObject(slotComp);
+        so.FindProperty("itemIcon").objectReferenceValue = iconImg;
+        so.FindProperty("itemStackSize").objectReferenceValue = stack;
+        so.ApplyModifiedProperties();
+    }
 }
 #endif
