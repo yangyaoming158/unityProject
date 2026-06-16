@@ -34,6 +34,7 @@ namespace Game.Player
         public bool SwordThrowConfirmPressed => _frameInput.SwordThrowConfirm; // §12：左键/松开 Q 确认投出
         public bool DomainCastPressed => _frameInput.DomainCast;              // §12：F 释放领域
         public Vector2 AimWorldPosition => _frameInput.AimWorld;              // §12：鼠标世界坐标（瞄准）
+        public bool InteractPressed => _frameInput.Interact;                  // §14：W/↑ 与 NPC 交互
         public bool IsGrounded => _grounded;
         public bool IsWallSliding => _isAgainstWall;
         public bool IsWallJumpLocked => _wallJumpLockoutTime > 0;
@@ -124,6 +125,7 @@ namespace Game.Player
                 SwordAim = Input.GetKeyDown(KeyCode.Q),
                 SwordThrowConfirm = Input.GetMouseButtonDown(0) || Input.GetKeyUp(KeyCode.Q),
                 DomainCast = Input.GetKeyDown(KeyCode.F),
+                Interact = Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow),  // §14：与 NPC 交互
                 AimWorld = ComputeAimWorld(),
                 Move = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")),
             };
@@ -359,6 +361,7 @@ namespace Game.Player
         public bool SwordAim;          // §12 Q：进入投剑瞄准
         public bool SwordThrowConfirm; // §12 左键/松开 Q：确认投出
         public bool DomainCast;        // §12 F：释放领域
+        public bool Interact;          // §14 W/↑：与 NPC 交互
         public Vector2 AimWorld;       // §12 鼠标世界坐标
         public Vector2 Move;
     }

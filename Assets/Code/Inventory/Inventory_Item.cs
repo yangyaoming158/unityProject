@@ -19,10 +19,15 @@ namespace Game.Inventory
         public ItemModifier[] modifiers { get; private set; }
         public ItemEffect_DataSO itemEffect;
 
+        public int buyPrice { get; private set; }    // 从商人买入的价格（= itemData.itemPrice）
+        public float sellPrice { get; private set; } // 卖给商人的价格（= itemPrice × 0.35）
+
         public Inventory_Item(ItemDataSO itemData)
         {
             this.itemData = itemData;
             itemEffect = itemData.itemEffect;
+            buyPrice = itemData.itemPrice;
+            sellPrice = itemData.itemPrice * .35f;
             modifiers = AsEquipment()?.modifiers;
             itemId = itemData.itemName + " - " + Guid.NewGuid();
         }

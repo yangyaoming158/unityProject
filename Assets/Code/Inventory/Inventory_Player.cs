@@ -10,6 +10,8 @@ namespace Game.Inventory
     /// </summary>
     public class Inventory_Player : Inventory_Base
     {
+        public int gold = 10000;   // §14 金币：商店买卖增减（HUD 显示留 §15；存档留 §16）
+
         // Player 在 Game.Player 命名空间，从 Game.Inventory 引用须全限定（否则解析为命名空间，见 CLAUDE.md）
         private Game.Player.Player player;
 

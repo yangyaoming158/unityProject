@@ -19,6 +19,10 @@ namespace Game.Inventory
 
         public bool CanAddItem() => itemList.Count < maxInventorySize;
 
+        /// 堆叠感知容量检查：有同种可叠的格子、或还有空位都算能放（仓库/商店转移、拾取用）。
+        public bool CanAddItem(Inventory_Item itemToAdd)
+            => FindStackable(itemToAdd) != null || itemList.Count < maxInventorySize;
+
         /// 找一个"同种且还能再叠"的已有物品（用于堆叠）；没有返回 null。
         public Inventory_Item FindStackable(Inventory_Item itemToAdd)
         {
@@ -41,6 +45,27 @@ namespace Game.Inventory
         {
             itemList.Remove(itemToRemove);
             OnInventoryChange?.Invoke();
+        }
+
+        /// 移除一层：堆叠 >1 减一层，否则整件移除（仓库/商店逐件转移用）。
+        public void RemoveOneItem(Inventory_Item itemToRemove)
+        {
+            Inventory_Item item = itemList.Find(i => i == itemToRemove);
+            if (item == null) return;
+
+            if (item.stackSize > 1) item.RemoveStack();
+            else itemList.Remove(item);
+
+            OnInventoryChange?.Invoke();
+        }
+
+        /// 移除整叠（掉落、整组转移用）。先存堆叠数再循环——教程直接用 itemToRemove.stackSize 作循环上界，
+        /// 会随 RemoveStack 递减而提前结束（只移除一半），此处修正。
+        public void RemoveFullStack(Inventory_Item itemToRemove)
+        {
+            int count = itemToRemove.stackSize;
+            for (int i = 0; i < count; i++)
+                RemoveOneItem(itemToRemove);
         }
 
         /// 使用消耗品：执行其效果，堆叠>1 减一层、否则整件移除。

@@ -50,6 +50,10 @@ namespace Game.Player
         [Tooltip("领域升空态的最大上升高度（撞顶则留 1 单位余量）")]
         public float riseMaxDistance = 2f;
 
+        [Header("Interaction (§14)")]
+        [Tooltip("与 NPC 交互的检测半径（玩家按 W/↑ 时在此半径内找最近的可交互对象）")]
+        public float interactRadius = 1.5f;
+
         protected override void Awake()
         {
             base.Awake();
@@ -101,6 +105,10 @@ namespace Game.Player
             // §12：F 键释放领域展开（瞬发减速档内部直接生成领域；刷屏档经 EnterDomainState 进升空态）
             if (CoreController.DomainCastPressed)
                 skillManager?.domainExpansion?.TryUseSkill();
+
+            // §14：W/↑ 与最近的 NPC（铁匠/商人）交互
+            if (CoreController.InteractPressed)
+                TryInteract();
         }
 
         // §11：技能传送（生命回溯/传送碎片）直接设位置
@@ -108,6 +116,29 @@ namespace Game.Player
 
         // §12：领域刷屏档（EchoSpam/ShardSpam）由 Skill_DomainExpansion.TryUseSkill 调此进入升空态
         public void EnterDomainState() => stateMachine.ChangeState(domainState);
+
+        // §14：在玩家周围找最近的可交互对象（IInteractable，铁匠/商人 NPC）并触发其 Interact（对齐教程 Player.TryInteract）
+        private void TryInteract()
+        {
+            Collider2D[] around = Physics2D.OverlapCircleAll(transform.position, interactRadius);
+            IInteractable closest = null;
+            float closestDist = Mathf.Infinity;
+
+            foreach (var col in around)
+            {
+                IInteractable interactable = col.GetComponent<IInteractable>();
+                if (interactable == null) continue;
+
+                float dist = Vector2.Distance(transform.position, col.transform.position);
+                if (dist < closestDist)
+                {
+                    closestDist = dist;
+                    closest = interactable;
+                }
+            }
+
+            closest?.Interact();
+        }
 
         protected override void FixedUpdate()
         {

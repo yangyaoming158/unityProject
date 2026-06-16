@@ -9,6 +9,7 @@ using UnityEngine.EventSystems;
 using Game.Core;
 using Game.UI;
 using Game.Skills;
+using Game.Interact;
 using TMPro;
 
 /// <summary>
@@ -3098,6 +3099,117 @@ public static class McpTuningTools
         so.FindProperty("statName").objectReferenceValue = nameTmp;
         so.FindProperty("statValue").objectReferenceValue = valTmp;
         so.ApplyModifiedProperties();
+    }
+
+    // =========================== §14 仓库/商店/合成/掉落 ===========================
+
+    // --------------------------- §14-C1 NPC（铁匠 + 商人） ---------------------------
+    // 把导入的 NPC 美术/动画（Brothers_Graphics 切片 + NPC.controller + 铁匠/商人 idle）装成两个可交互 NPC
+    // 预制体（Assets/Prefabs/Actors/{Blacksmith,Merchant}），并在玩家右侧放连接实例。结构：
+    //   根(BoxCollider2D 触发器 = 交互范围 + Object_Blacksmith/Merchant)
+    //     ├ Decoration   (铁匠铺 / 商人货车 静态背景图，不翻转)
+    //     ├ Graphic      (SpriteRenderer + Animator(NPC.controller)；Object_NPC 翻转作用在它上)
+    //     └ InteractToolTip (世界空间 TMP "Press W"，Object_NPC 驱动上下浮动)
+    // 交互逻辑：玩家走近按 W → Player.TryInteract → Object_*.Interact（C1 仅记日志，面板留 C2/C3/C4）。
+    private const string NpcAnimDir = "Assets/animations/NPCAnimations";
+    private const string NpcControllerPath = NpcAnimDir + "/NPC.controller";
+    private const string BlacksmithIdleClipPath = NpcAnimDir + "/npcBlacksmithIdle.anim";
+    private const string MerchantIdleClipPath = NpcAnimDir + "/npcMerchantIdle.anim";
+    private const string BlacksmithCornerSpritePath = "Assets/Art/Decorations/Blacksmith Corner.png";
+    private const string MerchantWagonSpritePath = "Assets/Art/Decorations/Merchant Wagon.png";
+    private const string ActorsPrefabDir = "Assets/Prefabs/Actors";
+    private const string BlacksmithPrefabPath = ActorsPrefabDir + "/Blacksmith.prefab";
+    private const string MerchantPrefabPath = ActorsPrefabDir + "/Merchant.prefab";
+
+    [MenuItem("Tools/MCP Tuning/§14 - Build NPC Objects (Blacksmith + Merchant)")]
+    public static void BuildNpcObjects()
+    {
+        var ctrl = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(NpcControllerPath);
+        if (ctrl == null)
+        {
+            Debug.LogError($"[MCP] NPC.controller 缺失（{NpcControllerPath}）：先确认 §14 NPC 美术/动画已导入并 Refresh。");
+            return;
+        }
+
+        var player = Object.FindFirstObjectByType<Game.Player.Player>();
+        Vector3 basePos = player != null ? player.transform.position : Vector3.zero;
+
+        BuildOneNpc<Object_Blacksmith>("Blacksmith", ctrl,
+            FirstSpriteOf(BlacksmithIdleClipPath), AssetDatabase.LoadAssetAtPath<Sprite>(BlacksmithCornerSpritePath),
+            BlacksmithPrefabPath, basePos + new Vector3(4f, 0f, 0f));
+
+        BuildOneNpc<Object_Merchant>("Merchant", ctrl,
+            FirstSpriteOf(MerchantIdleClipPath), AssetDatabase.LoadAssetAtPath<Sprite>(MerchantWagonSpritePath),
+            MerchantPrefabPath, basePos + new Vector3(11f, 0f, 0f));
+
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] §14 NPC 已建：铁匠/商人预制体 + 场景实例（触发器交互范围 + NPC.controller 动画 + 头顶 Press W 提示）。" +
+                  "走近按 W 触发 Interact（C1 仅记日志；仓库/合成/商店面板留 C2-C4）。位置在玩家右侧，可手动微调贴地。");
+    }
+
+    // 构建单个 NPC（铁匠/商人共用）：存成预制体后在场景放连接实例。T = Object_Blacksmith / Object_Merchant。
+    private static void BuildOneNpc<T>(string npcName, UnityEditor.Animations.AnimatorController ctrl,
+        Sprite charSprite, Sprite decorationSprite, string prefabPath, Vector3 scenePos) where T : Object_NPC
+    {
+        // 幂等：先删场景里旧的同型 NPC 实例
+        foreach (var existing in Object.FindObjectsByType<T>(FindObjectsSortMode.None))
+            Object.DestroyImmediate(existing.gameObject);
+
+        var root = new GameObject(npcName, typeof(BoxCollider2D), typeof(T));
+        var trigger = root.GetComponent<BoxCollider2D>();
+        trigger.isTrigger = true;            // 触发器 = 交互范围（玩家进入显示提示）
+        trigger.size = new Vector2(3f, 3f);
+        trigger.offset = new Vector2(0f, 1f);
+
+        // 背景道具（铁匠铺 / 商人货车）：教程原图是 ~24×17 单位的整景背板（对齐其大关卡），本项目缩到 ~6 单位
+        // 当作 NPC 身后的小布景，置后不翻转、底部抬到角色身后（精确贴位由用户试玩微调）。
+        if (decorationSprite != null)
+        {
+            var deco = new GameObject("Decoration", typeof(SpriteRenderer));
+            deco.transform.SetParent(root.transform, false);
+            deco.transform.localScale = Vector3.one * 0.25f;
+            deco.transform.localPosition = new Vector3(0f, 1.5f, 0f);
+            var dsr = deco.GetComponent<SpriteRenderer>();
+            dsr.sprite = decorationSprite;
+            dsr.sortingOrder = -2;            // 玩家精灵在 Default/order 0，布景压到其后避免遮挡玩家
+        }
+
+        // 图形子物体：SpriteRenderer + Animator(NPC.controller)。Object_NPC 的翻转作用在它上。
+        var gfx = new GameObject("Graphic", typeof(SpriteRenderer), typeof(Animator));
+        gfx.transform.SetParent(root.transform, false);
+        var sr = gfx.GetComponent<SpriteRenderer>();
+        sr.sprite = charSprite;              // 编辑期预览首帧；运行时 Animator 驱动（铁匠 Awake 切 isBlacksmith）
+        sr.sortingOrder = -1;                // 在布景(-2)之前、玩家(0)之后：玩家走近时不被 NPC 盖住
+        gfx.GetComponent<Animator>().runtimeAnimatorController = ctrl;
+
+        // 头顶交互提示：世界空间 TMP（ASCII "Press W"，无中文字形问题）
+        var tipGo = new GameObject("InteractToolTip");
+        tipGo.transform.SetParent(root.transform, false);
+        tipGo.transform.localPosition = new Vector3(0f, 4f, 0f);   // 抬到角色头顶之上
+        tipGo.transform.localScale = Vector3.one * 0.5f;
+        var tmp = tipGo.AddComponent<TextMeshPro>();
+        tmp.text = "Press W";
+        tmp.fontSize = 10;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.color = new Color(1f, 0.9f, 0.35f);   // 金黄：夜空背景下醒目
+        tmp.rectTransform.sizeDelta = new Vector2(14f, 3f);
+        var tmr = tipGo.GetComponent<MeshRenderer>();
+        if (tmr != null) tmr.sortingOrder = 20;   // 盖在角色/布景之上，始终可见
+
+        // 接 Object_NPC 的序列化字段（npc=Graphic 翻转目标、interactToolTip=提示牌）
+        var so = new SerializedObject(root.GetComponent<T>());
+        so.FindProperty("npc").objectReferenceValue = gfx.transform;
+        so.FindProperty("interactToolTip").objectReferenceValue = tipGo;
+        so.ApplyModifiedProperties();
+
+        // 存预制体 + 放回场景连接实例
+        EnsureFolder(ActorsPrefabDir);
+        var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+        Object.DestroyImmediate(root);
+
+        var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        instance.transform.position = scenePos;
     }
 }
 #endif

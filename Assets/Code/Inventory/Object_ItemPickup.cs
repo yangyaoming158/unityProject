@@ -31,7 +31,7 @@ namespace Game.Inventory
             var inventory = collision.GetComponent<Inventory_Base>();
             if (inventory == null) return;
 
-            bool canAddItem = inventory.CanAddItem() || inventory.FindStackable(itemToAdd) != null;
+            bool canAddItem = inventory.CanAddItem(itemToAdd);
             if (canAddItem == false) return;
 
             inventory.AddItem(itemToAdd);
