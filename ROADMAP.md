@@ -77,15 +77,14 @@
 - [x] 12.10-12.12 领域展开 状态/物体/升级 —— **完成、经试玩、已提交 `866528c`**。`Skill_DomainExpansion`/`SkillObject_DomainExpansion`/`Player_DomainState`；**F 键**释放，三档：SlowingDown（瞬发，玩家自由、域内敌人大幅减速）/ EchoSpam（升空悬停刷残影）/ ShardSpam（升空悬停刷碎片）。领域以角色为中心 0→max 扩张、罩住域内敌人持续减速（hold），时长到立即解除减速+关触发器再收缩。黑穹顶=程序生成柔边圆 `DomainCircle.png` + 无光材质 `DomainDark.mat`。支撑 API：`Entity.SlowDownEntity(…,hold)`、`Entity_Health.SetCanTakeDamage`（无敌）、`Player.riseSpeed/riseMaxDistance`、`PlayerController.GroundMask`。新增 §12 菜单 Build Domain Prefab / Build Domain Branch / Attach Domain Skill / Fix Player Duplicate Component。三个踩坑见 §12 进度日志。
 - [x] 12.13 清理 + 验证 —— 编译 0 报错、EditMode 16/16（§12 未带崩既有测试）；ROADMAP/CLAUDE 勾掉 §12；附带视觉/手感打磨：①投剑空中瞄准升空 bug（`Player_SwordThrowState` 补 `PhysicsUpdate` 手动重力）；②时间残影改"被敌人打第一下即消失"（`SkillObject_Health.TakeDamage` 重写，命中即 HandleDeath，承伤仍记 lastDamageTaken 供治疗精灵）+ 专用烟雾消失 VFX（`VFX_TimeEchoVanish`：教程 12 帧 SmokeCloud 走 VFX_SpriteSheetPlayer，新增菜单 §12 - Build Time Echo Vanish VFX 接残影 onDeathVfx，取代碎片爆炸）；③投剑插敌后随敌人翻转歪角度（`SkillObject_Sword` 命中改"记录世界偏移+世界旋转后跟随"而非 parent 到敌人，避免敌人 localScale 翻转把带旋转的剑镜像歪）；④领域刷屏档两修：敌人死亡动画延迟（`Enemy.EnterDeath` 先 `StopSlowDown`，否则 100% 减速把 animator.speed 压 0、死亡动画冻到领域结束才播）+ 刷屏减速 100%→80%（域内敌人不再完全定身、仍可缓慢移动/攻击，新增菜单 §12 - Set Domain Spam Slow 80%）。**测试判断**：§12 新增均为投射物/克隆/领域/状态等物理·动画·手感代码（项目归"用户试玩"），冷却又是 `Time.time`/MonoBehaviour，无干净纯逻辑单元，故不强加脆弱单测——沿用 §11.10 先例，仅跑既有 16 项确认无回归。
 
-## §13 背包、装备与物品系统  〔未开始〕
-- [ ] 13.1 ItemData + ItemObject（项目已有道具图 potion/sword/scroll/bag）
-- [ ] 13.2 Inventory + InventoryItem
-- [ ] 13.3 背包 UI / 13.4 可堆叠物品
-- [ ] 13.5-13.6 装备系统 Part1/2（接 §09 属性修饰器）
-- [ ] 13.7 堆叠修复 / 13.8 物品 ToolTip
-- [ ] 13.9-13.11 角色属性 UI 搭建/逻辑/ToolTip
-- [ ] 13.12-13.13 消耗品药水 + 新消耗品/背包开关
-- [ ] 13.14 唯一物品 / 13.15 清理 + 验证（+ 回归测试：装备 `StatModifier` 叠加/卸下还原、背包堆叠数）
+## §13 背包、装备与物品系统  〔完成 2026-06-16：背包/装备/消耗品/唯一物品/角色属性 UI 全落地·试玩·提交〕
+- [x] 13.1 ItemData + ItemObject / 13.2 Inventory + InventoryItem — C1 `cc3af8d`（`Game.Inventory`：ItemDataSO/EquipmentDataSO/ConsumableItemDataSO + Inventory_Base/Player/Item + Object_ItemPickup；装备加成复用 §09 `Stat.AddModifier(value, itemId)` 零新机制；Entity 加 Health 访问器）
+- [x] 13.3 背包 UI / 13.4 可堆叠物品 / 13.7 堆叠展示 — C2 `7c8b4e2`（`UI_ItemSlot`/`UI_Inventory`，I 键开关；GridLayout 5×4=20 格；堆叠数 >1 才显）
+- [x] 13.5-13.6 装备系统 Part1/2（接 §09 属性修饰器）— C3 `79d4626`（`UI_EquipSlot`/`UI_EquipSlotParent` 按索引刷槽；点背包装备→穿戴、点装备槽→卸下；换装保血量%）
+- [x] 13.8 物品 ToolTip / 13.9-13.11 角色属性 UI 搭建/逻辑/ToolTip — C4 `7f7f8af`（`UI_ItemToolTip`/`UI_StatSlot`/`UI_StatToolTip` 12 行属性读 Entity_Stats 派生 getter、装备实时刷新；修 hover 后 ESC 关面板 tooltip 卡屏）
+- [x] 13.12-13.13 消耗品药水 + 背包开关 / 13.14 唯一物品 — C5 `d920daf`（5 效果 SO：Heal/HealOnDoingDamage/IceBlastOnTakingDamage/GrantSkillPoint/RefundAllSkills；新增 `Entity_Combat.OnDidDamage`/`Entity_Health.OnTookDamage` 供被动订阅；修退点膨胀 10→22 + 提示框中文乱码→英文）
+- [x] 13.15 清理 + 验证 — C6（本次）：新增 `InventorySystemTests` 12 项（堆叠尊重 maxStackSize / 装备修饰器往返还原 / 增删容量 / 消耗品减堆叠），全套 EditMode 28/28 通过；ROADMAP/CLAUDE 勾掉 §13
+  > 项目首个完整物品+装备+屏幕 UI 子系统，是 §14（合成/商店）、§16（存档）的地基。素材遵循教程（图标图集 `TransparentIcons` 284 切片 + 复用 §10 art-deco 框），代码适配本项目（`Game.*` 命名空间、Entity 组件拆分、Stat 按来源修饰器、`McpTuningTools` 菜单建 UI/SO/拾取物）。**新坑**：游戏内 TMP 文本必须英文（工程字体 LiberationSans 无中文字形→方框 □）。分 6 commit C1–C6。
 
 ## §14 合成、仓库、商店与掉落  〔未开始〕
 - [ ] 14.1 仓库 + 商人 NPC
