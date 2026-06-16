@@ -49,12 +49,18 @@ namespace Game.UI
 
         public void Refund()
         {
+            // 只对【实际解锁过（已付费）】的节点退点：否则 RefundAllSkills 对全树每个节点都退 cost，
+            // 会把大量从未解锁节点的 cost 也加回来，导致技能点膨胀（10→22 bug）。
+            bool wasUnlocked = isUnlocked;
+
             isUnlocked = false;
             isLocked = false;
             UpdateIconColor(GetColorByHex(lockedColorHex));
+            if (connectHandler != null) connectHandler.UnlockConnectionImage(false);
+
+            if (!wasUnlocked) return; // 没解锁过：上面已重置视觉/互斥锁，但不退点、无技能可重置
 
             if (skillTree != null && skillData != null) skillTree.AddSkillPoints(skillData.cost);
-            if (connectHandler != null) connectHandler.UnlockConnectionImage(false);
 
             // 通知 Player_SkillManager 取消该技能（未实现的技能类型返回 null，安全跳过）
             var skill = (skillTree != null && skillTree.skillManager != null && skillData != null)

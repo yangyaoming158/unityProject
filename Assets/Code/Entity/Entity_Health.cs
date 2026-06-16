@@ -5,6 +5,11 @@ namespace Game.Core
 {
     public class Entity_Health : MonoBehaviour,IDamagable
     {
+        // §13 唯一装备被动钩子：本实体一次【实际受击】（过完闪避、真扣血）后广播。
+        // 寒霜护甲等订阅它在低血量时反制（冰爆）。对齐教程 Entity_Health.OnTakingDamage。
+        // （用 System.Action 全限定，避免引 using System 与本文件的 UnityEngine.Random 冲突）
+        public event System.Action OnTookDamage;
+
         [SerializeField] protected bool isDead;
         public bool IsDead => isDead; // 只读：领域展开剔除已死的困住目标时用
         // 无敌开关（默认可受伤）：领域升空失控期间临时置 false，免被白嫖。由 Player_DomainState 进出切换。
@@ -110,6 +115,9 @@ namespace Game.Core
             _entity?.ReciveKnockback(knockbackDir, duration);
             ReduceHealth(finalDamage);
             lastDamageTaken = finalDamage;
+
+            // 受击落地后广播（此时血量已扣，订阅方可据当前血量百分比判定阈值）。唯一装备被动用。
+            OnTookDamage?.Invoke();
             return true;
         }
 

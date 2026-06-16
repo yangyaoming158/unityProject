@@ -18,6 +18,8 @@ namespace Game.Core
         public Entity_Stats Stats { get; private set; }
         // 血量组件（可空）：§13 装备换装保血量百分比 / 消耗品回血直接走它，免到处 GetComponent
         public Entity_Health Health { get; private set; }
+        // 攻击组件（可空）：§13 唯一装备被动（造成伤害时回血等）经它订阅 OnDidDamage，与 Stats/Health 平级
+        public Entity_Combat Combat { get; private set; }
         #endregion
 
         private Coroutine _knockbackCo;
@@ -31,6 +33,7 @@ namespace Game.Core
             animator = GetComponentInChildren<Animator>();
             Stats = GetComponent<Entity_Stats>();
             Health = GetComponent<Entity_Health>();
+            Combat = GetComponent<Entity_Combat>();
 
             // 初始化状态机
             stateMachine = new StateMachine();

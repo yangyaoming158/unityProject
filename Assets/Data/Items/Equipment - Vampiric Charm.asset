@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0d753f316c8bf664886f1d96eae9062f, type: 3}
+  m_Name: Equipment - Vampiric Charm
+  m_EditorClassIdentifier: 
+  itemName: Vampiric Charm
+  itemIcon: {fileID: 338561766869642129, guid: d1c3fcd29d2174a498486ccc6a16b1ee, type: 3}
+  itemType: 3
+  maxStackSize: 1
+  itemEffect: {fileID: 11400000, guid: 5b74d9354cd0a6544bc565ed61e6c9f0, type: 2}
+  modifiers:
+  - statType: 0
+    value: 4

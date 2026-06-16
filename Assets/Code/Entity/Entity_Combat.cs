@@ -6,6 +6,11 @@ namespace Game.Core
 {
     public class Entity_Combat : MonoBehaviour
     {
+        // §13 唯一装备被动钩子：每当本实体一次普攻【命中落地】（非闪避）就广播本次物理伤害值。
+        // 吸血护符等订阅它按伤害比例回血。对齐教程 Entity_Combat.OnDoingPhysicalDamage。
+        // （用 System.Action 全限定，避免引 using System 与本文件的 UnityEngine.Random 冲突）
+        public event System.Action<float> OnDidDamage;
+
         [Header("TargetDetection")]
         [SerializeField] private Transform _targetCheck;
         [SerializeField] private LayerMask _targetLayer;
@@ -88,6 +93,9 @@ namespace Game.Core
 
                 hitTargets.Add(damagable);
                 bool gotHit = damagable.TakeDamage(physicalDamage, elementalDamage, element, transform);
+
+                // 命中落地 → 广播本次物理伤害，供唯一装备被动（吸血等）订阅（闪避/未命中不触发）
+                if (gotHit) OnDidDamage?.Invoke(physicalDamage);
 
                 // 命中且带元素 → 施加对应异常状态（统一走 effectData；闪避/未命中不触发）
                 if (gotHit && element != ElementType.None && attackData != null)

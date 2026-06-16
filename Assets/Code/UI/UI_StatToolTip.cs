@@ -30,57 +30,58 @@ namespace Game.UI
 
         private string GetStatTextByType(StatType type)
         {
+            // 游戏内 UI 统一英文（与技能/属性/物品名一致；工程 TMP 字体 LiberationSans 无中文字形）。注释保持中文。
             switch (type)
             {
                 // 主属性
                 case StatType.Strength:
-                    return "每点 +1 物理伤害，并 +0.5% 暴击伤害。";
+                    return "Each point: +1 physical damage and +0.5% critical power.";
                 case StatType.Agility:
-                    return "每点 +0.3% 暴击率，并 +0.5% 闪避。";
+                    return "Each point: +0.3% critical chance and +0.5% evasion.";
                 case StatType.Intelligence:
-                    return "每点 +0.5% 各元素抗性，并为已有的元素伤害 +1 加成（三元素都为 0 时不加成）。";
+                    return "Each point: +0.5% to all elemental resistances, and +1 to each elemental damage you already have.";
                 case StatType.Vitality:
-                    return "每点 +5 最大生命，并 +1 护甲。";
+                    return "Each point: +5 max health and +1 armor.";
 
                 // 攻击
                 case StatType.Damage:
-                    return "决定你攻击的物理伤害。";
+                    return "Determines the physical damage of your attacks.";
                 case StatType.CritChance:
-                    return "攻击触发暴击的几率。";
+                    return "Chance for your attacks to land a critical hit.";
                 case StatType.CritPower:
-                    return "暴击时造成的额外伤害倍率。";
+                    return "Bonus damage multiplier on critical hits.";
                 case StatType.AttackSpeed:
-                    return "决定你的攻击速度。";
+                    return "Determines your attack speed.";
 
                 // 防御
                 case StatType.MaxHealth:
-                    return "决定你的生命上限。";
+                    return "Determines your maximum health.";
                 case StatType.HealthRegen:
-                    return "每秒恢复的生命值。";
+                    return "Health restored per second.";
                 case StatType.Armor:
-                    return "减少受到的物理伤害（上限 85%）。当前减伤："
-                         + (playerStats != null ? Mathf.RoundToInt(playerStats.GetArmorMitigation() * 100f) : 0) + "%。";
+                    return "Reduces incoming physical damage (cap 85%). Current mitigation: "
+                         + (playerStats != null ? Mathf.RoundToInt(playerStats.GetArmorMitigation() * 100f) : 0) + "%.";
                 case StatType.Evasion:
-                    return "完全闪避攻击的几率（上限 85%）。";
+                    return "Chance to fully dodge an attack (cap 85%).";
 
                 // 元素伤害
                 case StatType.FireDamage:
-                    return "决定你攻击的火焰伤害。";
+                    return "Determines the fire damage of your attacks.";
                 case StatType.IceDamage:
-                    return "决定你攻击的冰霜伤害。";
+                    return "Determines the ice damage of your attacks.";
                 case StatType.LightningDamage:
-                    return "决定你攻击的雷电伤害。";
+                    return "Determines the lightning damage of your attacks.";
 
                 // 元素抗性
                 case StatType.FireResistance:
-                    return "减少受到的火焰伤害。";
+                    return "Reduces incoming fire damage.";
                 case StatType.IceResistance:
-                    return "减少受到的冰霜伤害。";
+                    return "Reduces incoming ice damage.";
                 case StatType.LightningResistance:
-                    return "减少受到的雷电伤害。";
+                    return "Reduces incoming lightning damage.";
 
                 default:
-                    return "暂无该属性的说明。";
+                    return "No description available.";
             }
         }
     }

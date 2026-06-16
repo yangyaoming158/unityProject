@@ -16,4 +16,4 @@ MonoBehaviour:
   itemIcon: {fileID: 1660957820977104790, guid: d1c3fcd29d2174a498486ccc6a16b1ee, type: 3}
   itemType: 4
   maxStackSize: 10
-  itemEffect: {fileID: 0}
+  itemEffect: {fileID: 11400000, guid: dabe875e553991c4ba9e21d3707d463b, type: 2}

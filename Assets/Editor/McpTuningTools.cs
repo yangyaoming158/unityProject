@@ -2647,6 +2647,147 @@ public static class McpTuningTools
         SetPickupItem(inst, data);
     }
 
+    // ============================ §13-C5 消耗品 + 唯一物品 ============================
+
+    // C5 消耗品：建 Heal / GrantSkillPoint / RefundAllSkills 效果 SO + 血药接 Heal + 技能之书/重修卷轴 SO + 场景放拾取物。
+    [MenuItem("Tools/MCP Tuning/§13 - Build Consumable Assets")]
+    public static void BuildConsumableAssets()
+    {
+        EnsureFolder(ItemDataDir);
+
+        // 1) 治疗效果 → 接到血药（C1 已建；没有则补建）
+        var healEffect = MakeEffectSO<Game.Inventory.ItemEffect_Heal>("Item effect - Heal", "Restores 30% of max health.");
+        SetSerializedFloat(healEffect, "healPercent", 0.3f);
+        var potion = AssetDatabase.LoadAssetAtPath<Game.Inventory.ConsumableItemDataSO>(ItemDataDir + "/Consumable - Health Potion.asset");
+        if (potion == null) potion = MakeItemSO<Game.Inventory.ConsumableItemDataSO>("Consumable - Health Potion", "Health Potion", Game.Inventory.ItemType.Consumable, 10, ItemIconAt(0));
+        potion.itemEffect = healEffect; EditorUtility.SetDirty(potion);
+
+        // 2) 技能之书（+1 技能点）
+        var grantEffect = MakeEffectSO<Game.Inventory.ItemEffect_GrantSkillPoint>("Item effect - Grant skill point", "Grants 1 skill point on use.");
+        SetSerializedInt(grantEffect, "pointsToAdd", 1);
+        var tome = MakeItemSO<Game.Inventory.ConsumableItemDataSO>("Consumable - Skill Tome", "Skill Tome", Game.Inventory.ItemType.Consumable, 5, ItemIconAt(60));
+        tome.itemEffect = grantEffect; EditorUtility.SetDirty(tome);
+
+        // 3) 重修卷轴（退还全部技能）
+        var refundEffect = MakeEffectSO<Game.Inventory.ItemEffect_RefundAllSkills>("Item effect - Refund all skills", "Refunds all unlocked skills and returns their skill points.");
+        var scroll = MakeItemSO<Game.Inventory.ConsumableItemDataSO>("Consumable - Respec Scroll", "Respec Scroll", Game.Inventory.ItemType.Consumable, 5, ItemIconAt(100));
+        scroll.itemEffect = refundEffect; EditorUtility.SetDirty(scroll);
+
+        AssetDatabase.SaveAssets();
+
+        // 4) 场景里玩家附近放拾取物（先清同款旧实例，幂等）
+        var pickupPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ItemPickupPrefabPath);
+        var player = Object.FindFirstObjectByType<Game.Player.Player>();
+        Vector3 basePos = player != null ? player.transform.position : Vector3.zero;
+        RemovePickupsOf(potion, tome, scroll);
+        if (pickupPrefab != null)
+        {
+            // 摆在 C1/C2 拾取物（最右 -13.32）右侧空地，避免与 C2 铁矿重叠堆叠（步长 1.2）
+            PlacePickupInstance(pickupPrefab, basePos + new Vector3(9.2f, 0.5f, 0f), potion);
+            PlacePickupInstance(pickupPrefab, basePos + new Vector3(10.4f, 0.5f, 0f), tome);
+            PlacePickupInstance(pickupPrefab, basePos + new Vector3(11.6f, 0.5f, 0f), scroll);
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes();
+
+        Debug.Log("[MCP] §13 消耗品已建：Heal/GrantSkillPoint/RefundAllSkills 效果 SO + 血药接 Heal + 技能之书/重修卷轴 SO + 场景放 3 件拾取物。试玩：拾取后 I 开背包点用（血药回血/技能之书加点/重修卷轴退技能）。");
+    }
+
+    // C5 唯一物品：建被动效果 SO（造成伤害回血 / 低血冰爆）+ 吸血护符(饰品)/寒霜护甲(护甲) 装备 SO + 场景放拾取物。
+    [MenuItem("Tools/MCP Tuning/§13 - Build Unique Item Assets")]
+    public static void BuildUniqueItemAssets()
+    {
+        EnsureFolder(ItemDataDir);
+
+        // 1) 吸血护符（饰品）：普攻命中回血被动 + 力量
+        var vampEffect = MakeEffectSO<Game.Inventory.ItemEffect_HealOnDoingDamage>("Item effect - Heal on doing damage", "Heals for 25% of the physical damage you deal on hit.");
+        SetSerializedFloat(vampEffect, "percentHealedOnAttack", 0.25f);
+        var charm = MakeItemSO<Game.Inventory.EquipmentDataSO>("Equipment - Vampiric Charm", "Vampiric Charm", Game.Inventory.ItemType.Trinket, 1, ItemIconAt(150));
+        charm.modifiers = new Game.Inventory.ItemModifier[] { new Game.Inventory.ItemModifier { statType = StatType.Strength, value = 4 } };
+        charm.itemEffect = vampEffect; EditorUtility.SetDirty(charm);
+
+        // 2) 寒霜护甲（护甲）：低血量受击冰爆被动 + 护甲/体力
+        var iceEffect = MakeEffectSO<Game.Inventory.ItemEffect_IceBlastOnTakingDamage>("Item effect - Ice blast", "When struck below 25% health, blast nearby enemies with ice damage and chill (8s cooldown).");
+        SetSerializedFloat(iceEffect, "iceDamage", 30f);
+        SetSerializedInt(iceEffect, "whatIsEnemy", GetEnemyLayerMask());
+        var armor = MakeItemSO<Game.Inventory.EquipmentDataSO>("Equipment - Frost Armor", "Frost Armor", Game.Inventory.ItemType.Armor, 1, ItemIconAt(180));
+        armor.modifiers = new Game.Inventory.ItemModifier[]
+        {
+            new Game.Inventory.ItemModifier { statType = StatType.Armor, value = 20 },
+            new Game.Inventory.ItemModifier { statType = StatType.Vitality, value = 5 },
+        };
+        armor.itemEffect = iceEffect; EditorUtility.SetDirty(armor);
+
+        AssetDatabase.SaveAssets();
+
+        var pickupPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ItemPickupPrefabPath);
+        var player = Object.FindFirstObjectByType<Game.Player.Player>();
+        Vector3 basePos = player != null ? player.transform.position : Vector3.zero;
+        RemovePickupsOf(charm, armor);
+        if (pickupPrefab != null)
+        {
+            // 接在消耗品排（…11.6）右侧，继续步长 1.2，整排不与 C1/C2 拾取物重叠
+            PlacePickupInstance(pickupPrefab, basePos + new Vector3(12.8f, 0.5f, 0f), charm);
+            PlacePickupInstance(pickupPrefab, basePos + new Vector3(14.0f, 0.5f, 0f), armor);
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes();
+
+        Debug.Log("[MCP] §13 唯一物品已建：吸血护符(饰品/造成伤害回血)+寒霜护甲(护甲/低血冰爆) 装备 SO + 场景放 2 件拾取物。试玩：装备后打怪看回血，受击血量低于 25% 看冰爆。");
+    }
+
+    private static T MakeEffectSO<T>(string fileName, string description) where T : Game.Inventory.ItemEffect_DataSO
+    {
+        string path = ItemDataDir + "/" + fileName + ".asset";
+        var so = AssetDatabase.LoadAssetAtPath<T>(path);
+        if (so == null) { so = ScriptableObject.CreateInstance<T>(); AssetDatabase.CreateAsset(so, path); }
+        so.effectDescription = description;
+        EditorUtility.SetDirty(so);
+        return so;
+    }
+
+    // 经 SerializedObject 写效果 SO 的私有序列化字段（沿用 C4 模式，免把调参字段改 public）。
+    private static void SetSerializedFloat(Object obj, string prop, float v)
+    {
+        var so = new SerializedObject(obj); var p = so.FindProperty(prop);
+        if (p != null) { p.floatValue = v; so.ApplyModifiedProperties(); EditorUtility.SetDirty(obj); }
+        else Debug.LogWarning($"[MCP] {obj.name} 无序列化字段 {prop}");
+    }
+
+    private static void SetSerializedInt(Object obj, string prop, int v)
+    {
+        var so = new SerializedObject(obj); var p = so.FindProperty(prop);
+        if (p != null) { p.intValue = v; so.ApplyModifiedProperties(); EditorUtility.SetDirty(obj); }
+        else Debug.LogWarning($"[MCP] {obj.name} 无序列化字段 {prop}");
+    }
+
+    // 敌人层掩码：优先按层名 "Enemy"；取不到则回退读玩家 Entity_Combat 的攻击目标层（真敌人所在层）。
+    private static int GetEnemyLayerMask()
+    {
+        int mask = LayerMask.GetMask("Enemy");
+        if (mask != 0) return mask;
+        var player = Object.FindFirstObjectByType<Game.Player.Player>();
+        var combat = player != null ? player.GetComponent<Game.Core.Entity_Combat>() : null;
+        if (combat != null)
+        {
+            var p = new SerializedObject(combat).FindProperty("_targetLayer");
+            if (p != null) return p.intValue;
+        }
+        return 0;
+    }
+
+    // 从场景移除指定物品的现有拾取物实例（让重复跑建资产菜单时摆放保持幂等）。
+    private static void RemovePickupsOf(params Game.Inventory.ItemDataSO[] datas)
+    {
+        var set = new System.Collections.Generic.HashSet<Game.Inventory.ItemDataSO>(datas);
+        foreach (var pickup in Object.FindObjectsByType<Game.Inventory.Object_ItemPickup>(FindObjectsSortMode.None))
+        {
+            var p = new SerializedObject(pickup).FindProperty("itemData");
+            if (p != null && p.objectReferenceValue is Game.Inventory.ItemDataSO d && set.Contains(d))
+                Object.DestroyImmediate(pickup.gameObject);
+        }
+    }
+
     // C2：在 UI_Canvas 下建背包面板（art-deco 框 + 5×4=20 格 UI_ItemSlot）+ 接 UI_Inventory / UI_Root。
     // 运行时按 I 键开关（UI_Root），走过拾取物看格子刷新与堆叠数。幂等：已存在则删旧重建。
     [MenuItem("Tools/MCP Tuning/§13 - Build Inventory UI")]
