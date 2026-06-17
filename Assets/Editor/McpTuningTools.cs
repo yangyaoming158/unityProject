@@ -3211,5 +3211,130 @@ public static class McpTuningTools
         var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
         instance.transform.position = scenePos;
     }
+
+    // --------------------------- §14-C2 仓库 UI（铁匠处开） ---------------------------
+    // 在 UI_Canvas 下建仓库面板（三栏：玩家背包 / 仓库物品 / 材料堆），接 UI_Storage + UI_Root.storageUI；
+    // 并给铁匠预制体挂 Inventory_Storage（材料区无限、物品区 maxInventorySize=24）。运行时走近铁匠按 W 开仓库，
+    // 点格子在背包↔仓库间转移（Ctrl=整叠），材料自动进材料堆，离开/ESC 关。幂等：已存在则删旧重建。
+    [MenuItem("Tools/MCP Tuning/§14 - Build Storage UI")]
+    public static void BuildStorageUI()
+    {
+        var canvasGO = GameObject.Find("UI_Canvas");
+        if (canvasGO == null) { Debug.LogError("[MCP] 无 UI_Canvas，先跑 Build Skill Tree (Scaffold + Nodes)"); return; }
+
+        var existing = canvasGO.GetComponentInChildren<UI_Storage>(true);
+        if (existing != null) Object.DestroyImmediate(existing.gameObject);
+
+        // 1) 面板（居中，暗底 + art-deco 框）
+        var panel = NewUIChild("StoragePanel", canvasGO.transform);
+        panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0.5f, 0.5f);
+        panel.sizeDelta = new Vector2(1180, 680);
+        panel.anchoredPosition = Vector2.zero;
+        var panelImg = panel.gameObject.AddComponent<Image>();
+        panelImg.color = new Color(0.10f, 0.085f, 0.07f, 0.97f);
+        var uiStorage = panel.gameObject.AddComponent<UI_Storage>();
+        AddArtDecoFrame(panel);
+
+        var title = AddTMP(panel, "Title", 30, FontStyles.Bold, new Vector2(0, 305), new Vector2(600, 44));
+        title.text = "Storage";
+        title.alignment = TextAlignmentOptions.Center;
+
+        var hint = AddTMP(panel, "Hint", 16, FontStyles.Italic, new Vector2(0, -322), new Vector2(900, 28));
+        hint.text = "Click to transfer  ·  Hold Ctrl to move full stack";
+        hint.alignment = TextAlignmentOptions.Center;
+        hint.color = new Color(1f, 1f, 1f, 0.6f);
+
+        // 2) 三栏：玩家背包(20, 点击=入库) / 仓库物品(24, 出库) / 材料堆(24, 出库)
+        var gridSize = new Vector2(356, 532);
+        var backpackParent = BuildStorageGrid(panel, "Backpack", new Vector2(-390, -30), gridSize, 20, 4, true);
+        var storageParent  = BuildStorageGrid(panel, "Storage",  new Vector2(   0, -30), gridSize, 24, 4, false);
+        var materialParent = BuildStorageGrid(panel, "Materials", new Vector2( 390, -30), gridSize, 24, 4, false);
+
+        // 3) 接 UI_Storage 三个槽容器
+        var soUI = new SerializedObject(uiStorage);
+        soUI.FindProperty("playerInventoryParent").objectReferenceValue = backpackParent;
+        soUI.FindProperty("storageItemParent").objectReferenceValue = storageParent;
+        soUI.FindProperty("materialStashParent").objectReferenceValue = materialParent;
+        soUI.ApplyModifiedProperties();
+
+        // 4) 接 UI_Root.storageUI
+        var root = canvasGO.GetComponent<UI_Root>();
+        if (root != null)
+        {
+            var soRoot = new SerializedObject(root);
+            var p = soRoot.FindProperty("storageUI");
+            if (p != null) { p.objectReferenceValue = uiStorage; soRoot.ApplyModifiedProperties(); }
+        }
+
+        panel.SetAsLastSibling();
+        BringTooltipsToFront(canvasGO); // 面板置顶后把提示框再挪到其上，否则 hover 详情框被面板盖住
+
+        // 5) 给铁匠预制体挂 Inventory_Storage（材料堆 + 转移逻辑的宿主）
+        EnsureBlacksmithStorage();
+
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] §14 仓库 UI 已建：StoragePanel 三栏(Backpack/Storage/Materials) + 接 UI_Storage/UI_Root；铁匠已挂 Inventory_Storage。" +
+                  "走近铁匠按 W 开仓库，点格子转移(Ctrl 整叠)，材料进材料堆，离开/ESC 关。");
+    }
+
+    // 建一栏带标题的物品格容器（仓库三栏复用）。playerSide=true → 格子 slotType=PlayerInventorySlot（点击=入库）。
+    private static UI_ItemSlotParent BuildStorageGrid(RectTransform panel, string label, Vector2 pos, Vector2 size, int slotCount, int columns, bool playerSide)
+    {
+        var lbl = AddTMP(panel, label + "Label", 22, FontStyles.Bold, pos + new Vector2(0, size.y * 0.5f + 22), new Vector2(size.x, 32));
+        lbl.text = label;
+        lbl.alignment = TextAlignmentOptions.Center;
+
+        var grid = NewUIChild(label + "Parent", panel);
+        grid.anchorMin = grid.anchorMax = grid.pivot = new Vector2(0.5f, 0.5f);
+        grid.sizeDelta = size;
+        grid.anchoredPosition = pos;
+        var glg = grid.gameObject.AddComponent<GridLayoutGroup>();
+        glg.cellSize = new Vector2(80, 80);
+        glg.spacing = new Vector2(8, 8);
+        glg.padding = new RectOffset(6, 6, 6, 6);
+        glg.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+        glg.constraintCount = columns;
+        glg.childAlignment = TextAnchor.UpperCenter;
+        var parentComp = grid.gameObject.AddComponent<UI_ItemSlotParent>();
+
+        for (int i = 0; i < slotCount; i++)
+        {
+            var slot = CreateSlot<UI_StorageSlot>(grid);
+            if (playerSide)
+            {
+                var so = new SerializedObject(slot);
+                var p = so.FindProperty("slotType");
+                if (p != null) { p.enumValueIndex = 1; so.ApplyModifiedProperties(); } // PlayerInventorySlot
+            }
+        }
+        return parentComp;
+    }
+
+    // 提示框置顶：屏幕空间 Overlay 按 sibling 顺序渲染，后建面板(SetAsLastSibling)会盖住先建的提示框。建完任何面板都把
+    // 三个 ToolTip 重新挪到 canvas 末尾（最后调的 itemToolTip 居最顶），保证 hover 物品/属性详情始终浮在面板之上。
+    // C4 商店面板建好后同样调一次。
+    private static void BringTooltipsToFront(GameObject canvasGO)
+    {
+        var skillTip = canvasGO.GetComponentInChildren<UI_SkillToolTip>(true);
+        var statTip = canvasGO.GetComponentInChildren<UI_StatToolTip>(true);
+        var itemTip = canvasGO.GetComponentInChildren<UI_ItemToolTip>(true);
+        if (skillTip != null) skillTip.transform.SetAsLastSibling();
+        if (statTip != null) statTip.transform.SetAsLastSibling();
+        if (itemTip != null) itemTip.transform.SetAsLastSibling();
+    }
+
+    // 给铁匠预制体挂 Inventory_Storage（幂等）。改预制体走 LoadPrefabContents+SaveAsPrefabAsset（不对实例 update_component，§12 坑）。
+    private static void EnsureBlacksmithStorage()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlacksmithPrefabPath);
+        if (prefab == null) { Debug.LogError("[MCP] 无 Blacksmith 预制体，先跑 §14 - Build NPC Objects"); return; }
+
+        var contents = PrefabUtility.LoadPrefabContents(BlacksmithPrefabPath);
+        var storage = contents.GetComponent<Game.Inventory.Inventory_Storage>();
+        if (storage == null) storage = contents.AddComponent<Game.Inventory.Inventory_Storage>();
+        storage.maxInventorySize = 24; // 仓库非材料区容量（材料区无限）
+        PrefabUtility.SaveAsPrefabAsset(contents, BlacksmithPrefabPath);
+        PrefabUtility.UnloadPrefabContents(contents);
+    }
 }
 #endif

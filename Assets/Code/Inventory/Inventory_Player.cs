@@ -17,10 +17,13 @@ namespace Game.Inventory
 
         public List<Inventory_EquipmentSlot> equipList = new List<Inventory_EquipmentSlot>();
 
+        public Inventory_Storage storage { get; private set; } // §14 仓库（铁匠处）：合成消耗材料时跨背包/仓库/材料堆求和需要
+
         protected override void Awake()
         {
             base.Awake();
             player = GetComponent<Game.Player.Player>();
+            storage = FindFirstObjectByType<Inventory_Storage>();
         }
 
         /// 尝试装备：先找同类型的空槽装上；没有空槽则替换该类型第一个槽。

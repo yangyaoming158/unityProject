@@ -98,6 +98,7 @@ GameObject:
   - component: {fileID: 7408582614466629543}
   - component: {fileID: 1022905066923637271}
   - component: {fileID: 4776622839303749875}
+  - component: {fileID: 5364609665278539425}
   m_Layer: 0
   m_Name: Blacksmith
   m_TagString: Untagged
@@ -185,6 +186,21 @@ MonoBehaviour:
   interactToolTip: {fileID: 5037963833970792602}
   floatSpeed: 8
   floatRange: 0.1
+--- !u!114 &5364609665278539425
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4494611116941330355}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95825ae151ff70a45bf165120581a17c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  maxInventorySize: 24
+  itemList: []
+  materialStash: []
 --- !u!1 &5037963833970792602
 GameObject:
   m_ObjectHideFlags: 0

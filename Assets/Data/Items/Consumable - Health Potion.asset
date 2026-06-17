@@ -12,6 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4062a7c0d88cf2b4e814cb0367ecfeee, type: 3}
   m_Name: Consumable - Health Potion
   m_EditorClassIdentifier: 
+  itemPrice: 100
+  minStackSizeAtShop: 1
+  maxStackSizeAtShop: 1
+  itemRarity: 100
+  dropChance: 65
+  maxDropChance: 65
+  craftRecipe: []
   itemName: Health Potion
   itemIcon: {fileID: 1660957820977104790, guid: d1c3fcd29d2174a498486ccc6a16b1ee, type: 3}
   itemType: 4

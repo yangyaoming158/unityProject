@@ -12,6 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fed610f4b54555544a0b650eab305981, type: 3}
   m_Name: Material - Iron Ore
   m_EditorClassIdentifier: 
+  itemPrice: 100
+  minStackSizeAtShop: 1
+  maxStackSizeAtShop: 1
+  itemRarity: 100
+  dropChance: 65
+  maxDropChance: 65
+  craftRecipe: []
   itemName: Iron Ore
   itemIcon: {fileID: 8471522056027257144, guid: d1c3fcd29d2174a498486ccc6a16b1ee, type: 3}
   itemType: 0

@@ -720,6 +720,7 @@ MonoBehaviour:
   comboInputWindow: 0.1
   riseSpeed: 6
   riseMaxDistance: 2
+  interactRadius: 1.5
 --- !u!114 &4079837154929548983
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -894,6 +895,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   maxInventorySize: 20
   itemList: []
+  gold: 10000
   equipList:
   - slotType: 1
     equipedItem:
