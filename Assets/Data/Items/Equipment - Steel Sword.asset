@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0d753f316c8bf664886f1d96eae9062f, type: 3}
+  m_Name: Equipment - Steel Sword
+  m_EditorClassIdentifier: 
+  itemPrice: 100
+  minStackSizeAtShop: 1
+  maxStackSizeAtShop: 1
+  itemRarity: 100
+  dropChance: 0
+  maxDropChance: 65
+  craftRecipe:
+  - itemData: {fileID: 11400000, guid: 1f6e53b355cd37447b73232d5579d8c8, type: 2}
+    stackSize: 3
+    itemEffect: {fileID: 0}
+  itemName: Steel Sword
+  itemIcon: {fileID: -1017397855643254206, guid: d1c3fcd29d2174a498486ccc6a16b1ee, type: 3}
+  itemType: 1
+  maxStackSize: 1
+  itemEffect: {fileID: 0}
+  modifiers:
+  - statType: 4
+    value: 18
+  - statType: 0
+    value: 5

@@ -26,18 +26,18 @@ namespace Game.Interact
         {
             if (ui == null || storage == null) return;
 
-            // 把当前玩家的背包注入仓库（玩家进触发器时 player 已被 Object_NPC 记录），再开仓库面板
+            // 把当前玩家的背包注入仓库（玩家进触发器时 player 已被 Object_NPC 记录），再开铁匠界面（仓库+合成并排）
             Inventory_Player playerInventory = player != null ? player.GetComponent<Inventory_Player>() : null;
             if (playerInventory != null) storage.SetInventory(playerInventory);
 
-            ui.OpenStorageUI(storage); // §14-C3 再叠加合成面板
+            ui.OpenBlacksmithUI(storage);
         }
 
         protected override void OnTriggerExit2D(Collider2D collision)
         {
             base.OnTriggerExit2D(collision);
             if (collision.GetComponent<Inventory_Base>() == null) return; // 只对玩家离开收面板
-            if (ui != null) ui.CloseStorageUI();
+            if (ui != null) ui.CloseBlacksmithUI();
         }
     }
 }

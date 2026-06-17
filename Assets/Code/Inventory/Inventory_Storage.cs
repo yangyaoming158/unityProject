@@ -108,5 +108,93 @@ namespace Game.Inventory
 
             TriggerUpdateUI();
         }
+
+        // ============================ 合成（§14-C3） ============================
+        // 配方在 ItemDataSO.craftRecipe（每条 = 材料 itemData + 所需 stackSize）。材料可分散在 玩家背包 / 仓库 / 材料堆，
+        // 合成时按"背包 → 仓库 itemList → 材料堆"顺序精确扣减（清理了教程那段 amountToConsume 累减 + 副作用删除的绕写法）。
+
+        public bool CanCraftItem(ItemDataSO itemToCraft)
+        {
+            if (itemToCraft == null) return false;
+            return HasEnoughMaterials(itemToCraft.craftRecipe);
+        }
+
+        public bool HasEnoughMaterials(Inventory_Item[] recipe)
+        {
+            if (recipe == null || recipe.Length == 0) return false;
+            foreach (var requirement in recipe)
+            {
+                if (requirement == null || requirement.itemData == null) continue;
+                if (GetAvailableAmountOf(requirement.itemData) < requirement.stackSize)
+                    return false;
+            }
+            return true;
+        }
+
+        /// 某材料在 玩家背包 + 仓库 itemList + 材料堆 中的总数量（合成可用量；UI 显示"已有/需要"也用它）。
+        public int GetAvailableAmountOf(ItemDataSO itemData)
+        {
+            int total = 0;
+            if (playerInventory != null) total += SumStacks(playerInventory.itemList, itemData);
+            total += SumStacks(itemList, itemData);
+            total += SumStacks(materialStash, itemData);
+            return total;
+        }
+
+        private int SumStacks(List<Inventory_Item> list, ItemDataSO itemData)
+        {
+            int sum = 0;
+            if (list == null) return 0;
+            foreach (var item in list)
+                if (item.itemData == itemData) sum += item.stackSize;
+            return sum;
+        }
+
+        /// 合成：材料够 + 背包放得下产物 → 按序扣料、产物进背包。成功返回 true。
+        public bool CraftItem(ItemDataSO itemToCraft)
+        {
+            if (playerInventory == null || CanCraftItem(itemToCraft) == false) return false;
+
+            Inventory_Item crafted = new Inventory_Item(itemToCraft);
+            if (playerInventory.CanAddItem(crafted) == false) return false; // 先确认放得下，避免扣了料却产不出
+
+            ConsumeMaterials(itemToCraft.craftRecipe);
+            playerInventory.AddItem(crafted); // 触发玩家背包 OnInventoryChange（刷新背包 + 扣料后的状态）
+            TriggerUpdateUI();                // 刷新仓库/材料堆/合成面板的可用量
+            return true;
+        }
+
+        private void ConsumeMaterials(Inventory_Item[] recipe)
+        {
+            foreach (var requirement in recipe)
+            {
+                if (requirement == null || requirement.itemData == null) continue;
+
+                int remaining = requirement.stackSize;
+                remaining -= ConsumeFromList(playerInventory != null ? playerInventory.itemList : null, requirement.itemData, remaining);
+                remaining -= ConsumeFromList(itemList, requirement.itemData, remaining);
+                remaining -= ConsumeFromList(materialStash, requirement.itemData, remaining);
+                // remaining 此时应为 0（CanCraftItem 已保证足量）
+            }
+        }
+
+        // 从一个列表扣减最多 need 个 itemData，返回实际扣减数；空堆移除。从尾部遍历以便安全 RemoveAt。
+        private int ConsumeFromList(List<Inventory_Item> list, ItemDataSO itemData, int need)
+        {
+            if (list == null || need <= 0) return 0;
+
+            int consumed = 0;
+            for (int i = list.Count - 1; i >= 0 && consumed < need; i--)
+            {
+                Inventory_Item item = list[i];
+                if (item.itemData != itemData) continue;
+
+                int take = Mathf.Min(item.stackSize, need - consumed);
+                item.stackSize -= take;
+                consumed += take;
+                if (item.stackSize <= 0) list.RemoveAt(i);
+            }
+            return consumed;
+        }
     }
 }

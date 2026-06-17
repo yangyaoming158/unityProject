@@ -3336,5 +3336,236 @@ public static class McpTuningTools
         PrefabUtility.SaveAsPrefabAsset(contents, BlacksmithPrefabPath);
         PrefabUtility.UnloadPrefabContents(contents);
     }
+
+    // --------------------------- §14-C3 合成 UI（铁匠处，与仓库并排） ---------------------------
+    // 建可合成产物 SO（Steel Sword=3 铁矿 / Iron Helmet=2 铁矿）+ 可合成清单 SO；在 UI_Canvas 下建 CraftPanel（左侧
+    // 产物列表 + 右侧配方预览：产物属性 + 材料"已有/需要" + Craft 按钮）；把仓库面板挪到右侧并排；接 UI_Craft/UI_Root；
+    // 铁匠 Interact 现在同时开仓库+合成。幂等：已存在则删旧重建。
+    [MenuItem("Tools/MCP Tuning/§14 - Build Craft UI")]
+    public static void BuildCraftUI()
+    {
+        var canvasGO = GameObject.Find("UI_Canvas");
+        if (canvasGO == null) { Debug.LogError("[MCP] 无 UI_Canvas，先跑 Build Skill Tree (Scaffold + Nodes)"); return; }
+
+        // 1) 可合成产物 SO + 配方（材料用现有 Iron Ore）
+        EnsureFolder(ItemDataDir);
+        var ironOre = AssetDatabase.LoadAssetAtPath<Game.Inventory.ItemDataSO>(ItemDataDir + "/Material - Iron Ore.asset");
+        if (ironOre == null) { Debug.LogError("[MCP] 无 Iron Ore 材料 SO，先跑 §13 - Build C1 Demo"); return; }
+
+        var steelSword = MakeItemSO<Game.Inventory.EquipmentDataSO>("Equipment - Steel Sword", "Steel Sword", Game.Inventory.ItemType.Weapon, 1, ItemIconAt(202));
+        steelSword.modifiers = new Game.Inventory.ItemModifier[]
+        {
+            new Game.Inventory.ItemModifier { statType = StatType.Damage, value = 18 },
+            new Game.Inventory.ItemModifier { statType = StatType.Strength, value = 5 },
+        };
+        steelSword.craftRecipe = new[] { MakeRecipeEntry(ironOre, 3) };
+        EditorUtility.SetDirty(steelSword);
+
+        var ironHelmet = MakeItemSO<Game.Inventory.EquipmentDataSO>("Equipment - Iron Helmet", "Iron Helmet", Game.Inventory.ItemType.Armor, 1, ItemIconAt(110));
+        ironHelmet.modifiers = new Game.Inventory.ItemModifier[]
+        {
+            new Game.Inventory.ItemModifier { statType = StatType.Armor, value = 8 },
+            new Game.Inventory.ItemModifier { statType = StatType.Vitality, value = 3 },
+        };
+        ironHelmet.craftRecipe = new[] { MakeRecipeEntry(ironOre, 2) };
+        EditorUtility.SetDirty(ironHelmet);
+
+        string listPath = ItemDataDir + "/List of items - Craftable.asset";
+        var craftList = AssetDatabase.LoadAssetAtPath<Game.Inventory.ItemListDataSO>(listPath);
+        if (craftList == null) { craftList = ScriptableObject.CreateInstance<Game.Inventory.ItemListDataSO>(); AssetDatabase.CreateAsset(craftList, listPath); }
+        craftList.itemList = new Game.Inventory.ItemDataSO[] { steelSword, ironHelmet };
+        EditorUtility.SetDirty(craftList);
+        AssetDatabase.SaveAssets();
+
+        // 2) 删旧 CraftPanel
+        var existing = canvasGO.GetComponentInChildren<UI_Craft>(true);
+        if (existing != null) Object.DestroyImmediate(existing.gameObject);
+
+        // 3) CraftPanel（左侧；仓库在右侧，二者构成铁匠界面）
+        var panel = NewUIChild("CraftPanel", canvasGO.transform);
+        panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0.5f, 0.5f);
+        panel.sizeDelta = new Vector2(580, 680);
+        panel.anchoredPosition = new Vector2(-650, 0);
+        var panelImg = panel.gameObject.AddComponent<Image>();
+        panelImg.color = new Color(0.10f, 0.085f, 0.07f, 0.97f);
+        var uiCraft = panel.gameObject.AddComponent<UI_Craft>();
+        AddArtDecoFrame(panel);
+
+        var title = AddTMP(panel, "Title", 28, FontStyles.Bold, new Vector2(0, 305), new Vector2(540, 44));
+        title.text = "Crafting";
+        title.alignment = TextAlignmentOptions.Center;
+
+        // 4) 左侧产物列表（竖排按钮，固定建 6 个，运行时按 craftableItems 填充/隐藏）
+        var listParent = NewUIChild("CraftList", panel);
+        listParent.anchorMin = listParent.anchorMax = listParent.pivot = new Vector2(0.5f, 0.5f);
+        listParent.sizeDelta = new Vector2(250, 540);
+        listParent.anchoredPosition = new Vector2(-150, -20);
+        var vlg = listParent.gameObject.AddComponent<VerticalLayoutGroup>();
+        vlg.spacing = 8;
+        vlg.padding = new RectOffset(6, 6, 10, 6);
+        vlg.childAlignment = TextAnchor.UpperCenter;
+        vlg.childControlWidth = false; vlg.childControlHeight = false;
+        vlg.childForceExpandWidth = false; vlg.childForceExpandHeight = false;
+        for (int i = 0; i < 6; i++) CreateCraftListButton(listParent);
+
+        // 5) 右侧配方预览
+        var previewRT = NewUIChild("CraftPreview", panel);
+        previewRT.anchorMin = previewRT.anchorMax = previewRT.pivot = new Vector2(0.5f, 0.5f);
+        previewRT.sizeDelta = new Vector2(280, 580);
+        previewRT.anchoredPosition = new Vector2(150, -20);
+        var uiPreview = previewRT.gameObject.AddComponent<UI_CraftPreviw>();
+
+        var outIcon = NewUIChild("OutputIcon", previewRT);
+        outIcon.anchorMin = outIcon.anchorMax = outIcon.pivot = new Vector2(0.5f, 0.5f);
+        outIcon.sizeDelta = new Vector2(96, 96);
+        outIcon.anchoredPosition = new Vector2(0, 200);
+        var outIconImg = outIcon.gameObject.AddComponent<Image>();
+        outIconImg.preserveAspect = true; outIconImg.raycastTarget = false; outIconImg.color = Color.clear;
+
+        var outName = AddTMP(previewRT, "OutputName", 22, FontStyles.Bold, new Vector2(0, 130), new Vector2(270, 36));
+        outName.alignment = TextAlignmentOptions.Center;
+        var outInfo = AddTMP(previewRT, "OutputInfo", 16, FontStyles.Normal, new Vector2(0, 55), new Vector2(270, 100));
+        outInfo.alignment = TextAlignmentOptions.Top;
+
+        var reqLabel = AddTMP(previewRT, "RequiresLabel", 16, FontStyles.Bold, new Vector2(0, -30), new Vector2(270, 28));
+        reqLabel.text = "Requires:";
+        reqLabel.alignment = TextAlignmentOptions.Center;
+        reqLabel.color = new Color(1f, 1f, 1f, 0.7f);
+
+        float[] sx = { -99, -33, 33, 99 };
+        for (int i = 0; i < 4; i++) CreateCraftPreviwSlot(previewRT, new Vector2(sx[i], -90));
+
+        var craftBtn = CreateCraftButton(previewRT, new Vector2(0, -230));
+
+        var soPrev = new SerializedObject(uiPreview);
+        soPrev.FindProperty("outputIcon").objectReferenceValue = outIconImg;
+        soPrev.FindProperty("outputName").objectReferenceValue = outName;
+        soPrev.FindProperty("outputInfo").objectReferenceValue = outInfo;
+        soPrev.FindProperty("craftButton").objectReferenceValue = craftBtn;
+        soPrev.ApplyModifiedProperties();
+
+        var soCraft = new SerializedObject(uiCraft);
+        soCraft.FindProperty("craftableItems").objectReferenceValue = craftList;
+        soCraft.FindProperty("preview").objectReferenceValue = uiPreview;
+        soCraft.ApplyModifiedProperties();
+
+        // 6) 仓库面板挪到右侧，与合成面板并排（铁匠界面 = 左合成 + 右仓库）
+        var storageUI = canvasGO.GetComponentInChildren<UI_Storage>(true);
+        if (storageUI != null)
+            storageUI.GetComponent<RectTransform>().anchoredPosition = new Vector2(330, 0);
+
+        // 7) 接 UI_Root.craftUI
+        var root = canvasGO.GetComponent<UI_Root>();
+        if (root != null)
+        {
+            var soRoot = new SerializedObject(root);
+            var p = soRoot.FindProperty("craftUI");
+            if (p != null) { p.objectReferenceValue = uiCraft; soRoot.ApplyModifiedProperties(); }
+        }
+
+        panel.SetAsLastSibling();
+        BringTooltipsToFront(canvasGO);
+
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] §14 合成 UI 已建：CraftPanel（左：产物列表 + 配方预览 + Craft 按钮）+ 仓库挪到右侧并排 + 接 UI_Craft/UI_Root。" +
+                  "产物 Steel Sword(3 铁矿)/Iron Helmet(2 铁矿)。走近铁匠按 W 开铁匠界面；选产物，材料够则 Craft 产物入背包。");
+    }
+
+    // 合成试玩用：在玩家附近多放几个 Iron Ore 拾取物（单个配方要 2-3 个，默认场景只有 1 个不够合成）。
+    // 放在 §13 三件拾取物右侧，避免重叠。可叠成一摞（Iron Ore maxStackSize=20）。幂等性弱（每次都新增 5 个）——按需跑。
+    [MenuItem("Tools/MCP Tuning/§14 - Build Craft Demo (extra Iron Ore)")]
+    public static void BuildCraftDemo()
+    {
+        var ore = AssetDatabase.LoadAssetAtPath<Game.Inventory.ItemDataSO>(ItemDataDir + "/Material - Iron Ore.asset");
+        var pickupPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ItemPickupPrefabPath);
+        if (ore == null || pickupPrefab == null) { Debug.LogError("[MCP] 缺 Iron Ore 或拾取物预制体，先跑 §13 - Build C1 Demo"); return; }
+
+        var player = Object.FindFirstObjectByType<Game.Player.Player>();
+        Vector3 basePos = player != null ? player.transform.position : Vector3.zero;
+        for (int i = 0; i < 5; i++)
+            PlacePickupInstance(pickupPrefab, basePos + new Vector3(6f + i * 1.1f, 0.5f, 0f), ore);
+
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes();
+        Debug.Log("[MCP] §14 合成试玩：玩家右侧放 5 个 Iron Ore 拾取物（可叠成 1 摞=5），足够合成 Steel Sword(3)+Iron Helmet(2)。");
+    }
+
+    // 配方条目：材料 + 所需数量（Inventory_Item 只用 itemData/stackSize；itemId 等由构造器生成但不影响配方）。
+    private static Game.Inventory.Inventory_Item MakeRecipeEntry(Game.Inventory.ItemDataSO material, int amount)
+    {
+        var entry = new Game.Inventory.Inventory_Item(material);
+        entry.stackSize = amount;
+        return entry;
+    }
+
+    // 合成列表里一行：槽底(接收点击) + 产物图标 + 名称，接 UI_CraftListButton 序列化字段。
+    private static UI_CraftListButton CreateCraftListButton(RectTransform parent)
+    {
+        var btn = NewUIChild("UI_CraftListButton", parent);
+        btn.sizeDelta = new Vector2(230, 56);
+        var bg = btn.gameObject.AddComponent<Image>();
+        bg.color = new Color(0.18f, 0.16f, 0.14f, 0.9f); // raycastTarget 默认 true，接收点击
+        var comp = btn.gameObject.AddComponent<UI_CraftListButton>();
+
+        var icon = NewUIChild("Icon", btn);
+        icon.anchorMin = icon.anchorMax = icon.pivot = new Vector2(0.5f, 0.5f);
+        icon.sizeDelta = new Vector2(44, 44);
+        icon.anchoredPosition = new Vector2(-80, 0);
+        var iconImg = icon.gameObject.AddComponent<Image>();
+        iconImg.preserveAspect = true; iconImg.raycastTarget = false; iconImg.color = Color.clear;
+
+        var nameT = AddTMP(btn, "Name", 17, FontStyles.Normal, new Vector2(25, 0), new Vector2(150, 50));
+        nameT.alignment = TextAlignmentOptions.Left;
+
+        var so = new SerializedObject(comp);
+        so.FindProperty("icon").objectReferenceValue = iconImg;
+        so.FindProperty("nameText").objectReferenceValue = nameT;
+        so.ApplyModifiedProperties();
+        return comp;
+    }
+
+    // 预览里一条材料需求：图标 + 下方"已有/需要"，接 UI_CraftPreviwSlot 序列化字段。
+    private static UI_CraftPreviwSlot CreateCraftPreviwSlot(RectTransform parent, Vector2 pos)
+    {
+        var slot = NewUIChild("UI_CraftPreviwSlot", parent);
+        slot.anchorMin = slot.anchorMax = slot.pivot = new Vector2(0.5f, 0.5f);
+        slot.sizeDelta = new Vector2(60, 84);
+        slot.anchoredPosition = pos;
+        var comp = slot.gameObject.AddComponent<UI_CraftPreviwSlot>();
+
+        var icon = NewUIChild("Icon", slot);
+        icon.anchorMin = icon.anchorMax = icon.pivot = new Vector2(0.5f, 0.5f);
+        icon.sizeDelta = new Vector2(56, 56);
+        icon.anchoredPosition = new Vector2(0, 12);
+        var iconImg = icon.gameObject.AddComponent<Image>();
+        iconImg.preserveAspect = true; iconImg.raycastTarget = false; iconImg.color = Color.clear;
+
+        var amt = AddTMP(slot, "Amount", 15, FontStyles.Bold, new Vector2(0, -30), new Vector2(64, 22));
+        amt.alignment = TextAlignmentOptions.Center;
+
+        var so = new SerializedObject(comp);
+        so.FindProperty("icon").objectReferenceValue = iconImg;
+        so.FindProperty("amountText").objectReferenceValue = amt;
+        so.ApplyModifiedProperties();
+        return comp;
+    }
+
+    // Craft 按钮（uGUI Button；UI_CraftPreviw 在 Awake 挂 onClick，材料不足时 interactable=false 自动变灰）。
+    private static UnityEngine.UI.Button CreateCraftButton(RectTransform parent, Vector2 pos)
+    {
+        var btn = NewUIChild("CraftButton", parent);
+        btn.anchorMin = btn.anchorMax = btn.pivot = new Vector2(0.5f, 0.5f);
+        btn.sizeDelta = new Vector2(170, 56);
+        btn.anchoredPosition = pos;
+        var img = btn.gameObject.AddComponent<Image>();
+        img.color = new Color(0.45f, 0.32f, 0.12f, 1f);
+        var button = btn.gameObject.AddComponent<UnityEngine.UI.Button>();
+        button.targetGraphic = img;
+
+        var label = AddTMP(btn, "Label", 20, FontStyles.Bold, Vector2.zero, new Vector2(170, 56));
+        label.text = "Craft";
+        label.alignment = TextAlignmentOptions.Center;
+        return button;
+    }
 }
 #endif

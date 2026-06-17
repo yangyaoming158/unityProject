@@ -20,6 +20,7 @@ namespace Game.UI
 
         [Space]
         public UI_Storage storageUI;     // §14-C2 仓库面板（铁匠交互打开，离开/ESC 关）
+        public UI_Craft craftUI;         // §14-C3 合成面板（与仓库并排，同由铁匠交互开关）
 
         private void Awake()
         {
@@ -29,13 +30,15 @@ namespace Game.UI
             itemToolTip = GetComponentInChildren<UI_ItemToolTip>(true);
             statToolTip = GetComponentInChildren<UI_StatToolTip>(true);
             storageUI = GetComponentInChildren<UI_Storage>(true);
+            craftUI = GetComponentInChildren<UI_Craft>(true);
 
-            // 运行时默认关闭技能树/背包/仓库（编辑器里保持可见以便搭建）；之后 K/I 键开/关，仓库由 NPC 交互开
+            // 运行时默认关闭技能树/背包/仓库/合成（编辑器里保持可见以便搭建）；之后 K/I 键开/关，铁匠界面由 NPC 交互开
             if (skillTree != null) skillTree.gameObject.SetActive(false);
             skillTreeEnabled = false;
             if (inventory != null) inventory.gameObject.SetActive(false);
             inventoryEnabled = false;
             if (storageUI != null) storageUI.gameObject.SetActive(false);
+            if (craftUI != null) craftUI.gameObject.SetActive(false);
         }
 
         private void Update()
@@ -50,7 +53,7 @@ namespace Game.UI
             {
                 if (skillTreeEnabled) SetSkillTreeUI(false);
                 if (inventoryEnabled) SetInventoryUI(false);
-                if (storageUI != null && storageUI.gameObject.activeSelf) CloseStorageUI();
+                if (IsBlacksmithUIOpen()) CloseBlacksmithUI();
             }
         }
 
@@ -62,20 +65,31 @@ namespace Game.UI
             if (statToolTip != null) statToolTip.ShowToolTip(false, null);
         }
 
-        // §14-C2 仓库面板开/关（由铁匠 NPC 交互/离开触发）。
-        public void OpenStorageUI(Inventory.Inventory_Storage storage)
+        // §14-C2/C3 铁匠界面 = 仓库 + 合成面板并排，由铁匠 NPC 交互/离开整体开关。
+        public void OpenBlacksmithUI(Inventory.Inventory_Storage storage)
         {
-            if (storageUI == null) return;
-            storageUI.gameObject.SetActive(true);
-            storageUI.SetupStorageUI(storage);
+            if (storageUI != null)
+            {
+                storageUI.gameObject.SetActive(true);
+                storageUI.SetupStorageUI(storage);
+            }
+            if (craftUI != null)
+            {
+                craftUI.gameObject.SetActive(true);
+                craftUI.SetupCraftUI(storage);
+            }
         }
 
-        public void CloseStorageUI()
+        public void CloseBlacksmithUI()
         {
-            if (storageUI == null) return;
-            storageUI.gameObject.SetActive(false);
+            if (storageUI != null) storageUI.gameObject.SetActive(false);
+            if (craftUI != null) craftUI.gameObject.SetActive(false);
             SwitchOffAllTooltips();
         }
+
+        private bool IsBlacksmithUIOpen()
+            => (storageUI != null && storageUI.gameObject.activeSelf)
+            || (craftUI != null && craftUI.gameObject.activeSelf);
 
         public void ToggleSkillTreeUI() => SetSkillTreeUI(!skillTreeEnabled);
 
