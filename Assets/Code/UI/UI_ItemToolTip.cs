@@ -26,6 +26,18 @@ namespace Game.UI
             if (itemInfo != null) itemInfo.text = GetItemInfo(itemToShow);
         }
 
+        /// 商店用：在基础详情后追加买价/卖价（§14-C4）。
+        public void ShowToolTip(bool show, RectTransform targetRect, Inventory_Item itemToShow, bool showBuyPrice, bool showSellPrice)
+        {
+            ShowToolTip(show, targetRect, itemToShow);
+            if (!show || itemToShow == null || itemInfo == null) return;
+
+            if (showBuyPrice)
+                itemInfo.text += "\n<color=#FFD24A>Buy: " + itemToShow.buyPrice + " gold</color>";
+            else if (showSellPrice)
+                itemInfo.text += "\n<color=#FFD24A>Sell: " + Mathf.RoundToInt(itemToShow.sellPrice) + " gold</color>";
+        }
+
         private string GetItemInfo(Inventory_Item item)
         {
             if (item.itemData.itemType == ItemType.Material)

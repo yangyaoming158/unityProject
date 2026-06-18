@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 7274011332052577428}
   - component: {fileID: 8309550868958218001}
   - component: {fileID: 4330335175271544765}
+  - component: {fileID: 292914195590690662}
   m_Layer: 0
   m_Name: Merchant
   m_TagString: Untagged
@@ -98,6 +99,21 @@ MonoBehaviour:
   interactToolTip: {fileID: 3945576240941052294}
   floatSpeed: 8
   floatRange: 0.1
+--- !u!114 &292914195590690662
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 270908060025263961}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 494a205466af8be4ca7bb6a7e8164145, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  maxInventorySize: 12
+  itemList: []
+  shopData: {fileID: 11400000, guid: db5ef738fa2962e469c8d541a546c613, type: 2}
 --- !u!1 &3945576240941052294
 GameObject:
   m_ObjectHideFlags: 0

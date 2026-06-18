@@ -130,6 +130,22 @@ namespace Game.Player
                 Move = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")),
             };
 
+            // §14：任意全屏 UI 面板打开时屏蔽战斗类输入（攻击/格挡/技能/冲刺/跳跃），避免点 UI（买卖/整理）误触攻击。
+            // 保留 Move/Interact：玩家仍可走开以关闭 NPC 面板。
+            if (Game.UI.UI_Root.GameplayInputBlocked)
+            {
+                _frameInput.Attack = false;
+                _frameInput.Counter = false;
+                _frameInput.Skill = false;
+                _frameInput.Spell = false;
+                _frameInput.SwordAim = false;
+                _frameInput.SwordThrowConfirm = false;
+                _frameInput.DomainCast = false;
+                _frameInput.Dash = false;
+                _frameInput.JumpDown = false;
+                _frameInput.JumpHeld = false;
+            }
+
             if (_stats.SnapInput)
             {
                 _frameInput.Move.x = Mathf.Abs(_frameInput.Move.x) < _stats.HorizontalDeadZoneThreshold ? 0 : Mathf.Sign(_frameInput.Move.x);

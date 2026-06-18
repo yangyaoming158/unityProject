@@ -21,6 +21,11 @@ namespace Game.UI
         [Space]
         public UI_Storage storageUI;     // §14-C2 仓库面板（铁匠交互打开，离开/ESC 关）
         public UI_Craft craftUI;         // §14-C3 合成面板（与仓库并排，同由铁匠交互开关）
+        public UI_Merchant merchantUI;   // §14-C4 商店面板（商人交互打开，离开/ESC 关）
+
+        /// 任意全屏面板（技能树/背包/仓库/合成/商店）打开时为 true。玩家输入采集据此屏蔽"战斗类"操作
+        /// （攻击/技能/冲刺/跳跃等），避免点 UI 误触攻击；移动不屏蔽，以便走开关闭 NPC 面板。
+        public static bool GameplayInputBlocked { get; private set; }
 
         private void Awake()
         {
@@ -31,14 +36,16 @@ namespace Game.UI
             statToolTip = GetComponentInChildren<UI_StatToolTip>(true);
             storageUI = GetComponentInChildren<UI_Storage>(true);
             craftUI = GetComponentInChildren<UI_Craft>(true);
+            merchantUI = GetComponentInChildren<UI_Merchant>(true);
 
-            // 运行时默认关闭技能树/背包/仓库/合成（编辑器里保持可见以便搭建）；之后 K/I 键开/关，铁匠界面由 NPC 交互开
+            // 运行时默认关闭技能树/背包/仓库/合成/商店（编辑器里保持可见以便搭建）；K/I 键开/关，铁匠/商人界面由 NPC 交互开
             if (skillTree != null) skillTree.gameObject.SetActive(false);
             skillTreeEnabled = false;
             if (inventory != null) inventory.gameObject.SetActive(false);
             inventoryEnabled = false;
             if (storageUI != null) storageUI.gameObject.SetActive(false);
             if (craftUI != null) craftUI.gameObject.SetActive(false);
+            if (merchantUI != null) merchantUI.gameObject.SetActive(false);
         }
 
         private void Update()
@@ -54,7 +61,12 @@ namespace Game.UI
                 if (skillTreeEnabled) SetSkillTreeUI(false);
                 if (inventoryEnabled) SetInventoryUI(false);
                 if (IsBlacksmithUIOpen()) CloseBlacksmithUI();
+                if (merchantUI != null && merchantUI.gameObject.activeSelf) CloseMerchantUI();
             }
+
+            // 每帧重算输入屏蔽标志（自洽：面板被"走开"自动关闭后下一帧即解除屏蔽）
+            GameplayInputBlocked = skillTreeEnabled || inventoryEnabled || IsBlacksmithUIOpen()
+                || (merchantUI != null && merchantUI.gameObject.activeSelf);
         }
 
         // 收起所有悬浮提示（切换面板时调用，避免提示卡在主界面）。
@@ -90,6 +102,21 @@ namespace Game.UI
         private bool IsBlacksmithUIOpen()
             => (storageUI != null && storageUI.gameObject.activeSelf)
             || (craftUI != null && craftUI.gameObject.activeSelf);
+
+        // §14-C4 商店面板开/关（由商人 NPC 交互/离开触发）。
+        public void OpenMerchantUI(Inventory.Inventory_Merchant merchant, Inventory.Inventory_Player playerInventory)
+        {
+            if (merchantUI == null) return;
+            merchantUI.gameObject.SetActive(true);
+            merchantUI.SetupMerchantUI(merchant, playerInventory);
+        }
+
+        public void CloseMerchantUI()
+        {
+            if (merchantUI == null) return;
+            merchantUI.gameObject.SetActive(false);
+            SwitchOffAllTooltips();
+        }
 
         public void ToggleSkillTreeUI() => SetSkillTreeUI(!skillTreeEnabled);
 

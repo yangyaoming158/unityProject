@@ -3567,5 +3567,161 @@ public static class McpTuningTools
         label.alignment = TextAlignmentOptions.Center;
         return button;
     }
+
+    // --------------------------- §14-C4 商店 UI（商人处，金币买卖） ---------------------------
+    // 配置货架物品的商人字段(价格/进货堆叠) + 建货架清单 SO；在 UI_Canvas 下建居中 MerchantPanel（左货架 + 右玩家背包
+    // + 顶部金币）；商人预制体挂 Inventory_Merchant 并指定 shopData；接 UI_Root.merchantUI。运行时走近商人按 W 开店，
+    // 点货架买、点背包卖（Ctrl 整叠，Z 重新进货）。幂等：面板已存在则删旧重建。
+    [MenuItem("Tools/MCP Tuning/§14 - Build Merchant UI")]
+    public static void BuildMerchantUI()
+    {
+        var canvasGO = GameObject.Find("UI_Canvas");
+        if (canvasGO == null) { Debug.LogError("[MCP] 无 UI_Canvas，先跑 Build Skill Tree (Scaffold + Nodes)"); return; }
+
+        // 1) 货架物品的商人字段（价格 + 进货堆叠范围）+ 货架清单 SO
+        EnsureFolder(ItemDataDir);
+        SetShopItem("Material - Iron Ore", 12, 3, 8);
+        SetShopItem("Consumable - Health Potion", 35, 1, 3);
+        SetShopItem("Consumable - Skill Tome", 90, 1, 2);
+        SetShopItem("Equipment - Iron Sword", 120, 1, 1);
+        SetShopItem("Equipment - Frost Armor", 160, 1, 1);
+        SetShopItem("Equipment - Vampiric Charm", 200, 1, 1);
+
+        var shopData = LoadOrCreateItemList("List of items - Shop", new[]
+        {
+            "Material - Iron Ore", "Consumable - Health Potion", "Consumable - Skill Tome",
+            "Equipment - Iron Sword", "Equipment - Frost Armor", "Equipment - Vampiric Charm",
+        });
+
+        // 2) 删旧 MerchantPanel
+        var existing = canvasGO.GetComponentInChildren<UI_Merchant>(true);
+        if (existing != null) Object.DestroyImmediate(existing.gameObject);
+
+        // 3) MerchantPanel（居中，商人是独立 NPC 不与铁匠界面并存）
+        var panel = NewUIChild("MerchantPanel", canvasGO.transform);
+        panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0.5f, 0.5f);
+        panel.sizeDelta = new Vector2(1180, 680);
+        panel.anchoredPosition = Vector2.zero;
+        var panelImg = panel.gameObject.AddComponent<Image>();
+        panelImg.color = new Color(0.10f, 0.085f, 0.07f, 0.97f);
+        var uiMerchant = panel.gameObject.AddComponent<UI_Merchant>();
+        AddArtDecoFrame(panel);
+
+        var title = AddTMP(panel, "Title", 30, FontStyles.Bold, new Vector2(0, 305), new Vector2(600, 44));
+        title.text = "Merchant"; title.alignment = TextAlignmentOptions.Center;
+
+        var gold = AddTMP(panel, "Gold", 22, FontStyles.Bold, new Vector2(0, 262), new Vector2(600, 30));
+        gold.text = "Gold: 0"; gold.alignment = TextAlignmentOptions.Center;
+        gold.color = new Color(1f, 0.82f, 0.29f);
+
+        var hint = AddTMP(panel, "Hint", 15, FontStyles.Italic, new Vector2(0, -322), new Vector2(1000, 26));
+        hint.text = "Shop: click to buy   ·   Backpack: click to sell   ·   Ctrl = full stack   ·   Z = restock";
+        hint.alignment = TextAlignmentOptions.Center; hint.color = new Color(1f, 1f, 1f, 0.6f);
+
+        // 4) 货架(左, MerchantStock) + 玩家背包(右, PlayerInventory)
+        var shelfParent = BuildMerchantGrid(panel, "Shop", new Vector2(-300, -40), new Vector2(356, 460), 12, 4, false);
+        var backpackParent = BuildMerchantGrid(panel, "Backpack", new Vector2(280, -40), new Vector2(444, 460), 20, 5, true);
+
+        var soUI = new SerializedObject(uiMerchant);
+        soUI.FindProperty("merchantStockParent").objectReferenceValue = shelfParent;
+        soUI.FindProperty("playerInventoryParent").objectReferenceValue = backpackParent;
+        soUI.FindProperty("goldText").objectReferenceValue = gold;
+        soUI.ApplyModifiedProperties();
+
+        // 5) 商人预制体挂 Inventory_Merchant + shopData
+        EnsureMerchantStock(shopData);
+
+        // 6) 接 UI_Root.merchantUI
+        var root = canvasGO.GetComponent<UI_Root>();
+        if (root != null)
+        {
+            var soRoot = new SerializedObject(root);
+            var p = soRoot.FindProperty("merchantUI");
+            if (p != null) { p.objectReferenceValue = uiMerchant; soRoot.ApplyModifiedProperties(); }
+        }
+
+        panel.SetAsLastSibling();
+        BringTooltipsToFront(canvasGO);
+
+        UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        Debug.Log("[MCP] §14 商店 UI 已建：MerchantPanel（左货架 + 右背包 + 金币）+ 商人挂 Inventory_Merchant(shopData) + 接 UI_Root.merchantUI。" +
+                  "走近商人按 W 开店；点货架买、点背包卖，Ctrl 整叠，Z 重新进货；材料买入进仓库材料堆。");
+    }
+
+    // 设置一件货架物品的商人字段（价格 + 进货堆叠范围），SetDirty 待统一 SaveAssets。
+    private static void SetShopItem(string fileName, int price, int minStack, int maxStack)
+    {
+        var so = AssetDatabase.LoadAssetAtPath<Game.Inventory.ItemDataSO>(ItemDataDir + "/" + fileName + ".asset");
+        if (so == null) { Debug.LogWarning("[MCP] 货架物品缺失：" + fileName); return; }
+        so.itemPrice = price;
+        so.minStackSizeAtShop = minStack;
+        so.maxStackSizeAtShop = maxStack;
+        EditorUtility.SetDirty(so);
+    }
+
+    // 载入/新建一个 ItemListDataSO，按文件名数组填充其 itemList。
+    private static Game.Inventory.ItemListDataSO LoadOrCreateItemList(string fileName, string[] itemFiles)
+    {
+        string path = ItemDataDir + "/" + fileName + ".asset";
+        var list = AssetDatabase.LoadAssetAtPath<Game.Inventory.ItemListDataSO>(path);
+        if (list == null) { list = ScriptableObject.CreateInstance<Game.Inventory.ItemListDataSO>(); AssetDatabase.CreateAsset(list, path); }
+
+        var items = new System.Collections.Generic.List<Game.Inventory.ItemDataSO>();
+        foreach (var f in itemFiles)
+        {
+            var it = AssetDatabase.LoadAssetAtPath<Game.Inventory.ItemDataSO>(ItemDataDir + "/" + f + ".asset");
+            if (it != null) items.Add(it);
+        }
+        list.itemList = items.ToArray();
+        EditorUtility.SetDirty(list);
+        AssetDatabase.SaveAssets();
+        return list;
+    }
+
+    // 建一栏商店物品格容器（货架/背包复用）。playerSide=true → slotType=PlayerInventory（点击=卖）。
+    private static UI_ItemSlotParent BuildMerchantGrid(RectTransform panel, string label, Vector2 pos, Vector2 size, int slotCount, int columns, bool playerSide)
+    {
+        var lbl = AddTMP(panel, label + "Label", 20, FontStyles.Bold, pos + new Vector2(0, size.y * 0.5f + 22), new Vector2(size.x, 30));
+        lbl.text = label; lbl.alignment = TextAlignmentOptions.Center;
+
+        var grid = NewUIChild(label + "Parent", panel);
+        grid.anchorMin = grid.anchorMax = grid.pivot = new Vector2(0.5f, 0.5f);
+        grid.sizeDelta = size; grid.anchoredPosition = pos;
+        var glg = grid.gameObject.AddComponent<GridLayoutGroup>();
+        glg.cellSize = new Vector2(80, 80); glg.spacing = new Vector2(8, 8);
+        glg.padding = new RectOffset(6, 6, 6, 6);
+        glg.constraint = GridLayoutGroup.Constraint.FixedColumnCount; glg.constraintCount = columns;
+        glg.childAlignment = TextAnchor.UpperCenter;
+        var parentComp = grid.gameObject.AddComponent<UI_ItemSlotParent>();
+
+        for (int i = 0; i < slotCount; i++)
+        {
+            var slot = CreateSlot<UI_MerchantSlot>(grid);
+            if (playerSide)
+            {
+                var so = new SerializedObject(slot);
+                var p = so.FindProperty("slotType");
+                if (p != null) { p.enumValueIndex = 1; so.ApplyModifiedProperties(); } // PlayerInventory
+            }
+        }
+        return parentComp;
+    }
+
+    // 给商人预制体挂 Inventory_Merchant + 指定 shopData（幂等；LoadPrefabContents+SaveAsPrefabAsset）。
+    private static void EnsureMerchantStock(Game.Inventory.ItemListDataSO shopData)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MerchantPrefabPath);
+        if (prefab == null) { Debug.LogError("[MCP] 无 Merchant 预制体，先跑 §14 - Build NPC Objects"); return; }
+
+        var contents = PrefabUtility.LoadPrefabContents(MerchantPrefabPath);
+        var merchant = contents.GetComponent<Game.Inventory.Inventory_Merchant>();
+        if (merchant == null) merchant = contents.AddComponent<Game.Inventory.Inventory_Merchant>();
+        merchant.maxInventorySize = 12;
+        var so = new SerializedObject(merchant);
+        var p = so.FindProperty("shopData");
+        if (p != null) { p.objectReferenceValue = shopData; so.ApplyModifiedProperties(); }
+        PrefabUtility.SaveAsPrefabAsset(contents, MerchantPrefabPath);
+        PrefabUtility.UnloadPrefabContents(contents);
+    }
 }
 #endif

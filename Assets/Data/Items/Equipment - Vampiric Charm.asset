@@ -12,6 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0d753f316c8bf664886f1d96eae9062f, type: 3}
   m_Name: Equipment - Vampiric Charm
   m_EditorClassIdentifier: 
+  itemPrice: 200
+  minStackSizeAtShop: 1
+  maxStackSizeAtShop: 1
+  itemRarity: 100
+  dropChance: 65
+  maxDropChance: 65
+  craftRecipe: []
   itemName: Vampiric Charm
   itemIcon: {fileID: 338561766869642129, guid: d1c3fcd29d2174a498486ccc6a16b1ee, type: 3}
   itemType: 3
