@@ -86,12 +86,14 @@
 - [x] 13.15 清理 + 验证 — C6（本次）：新增 `InventorySystemTests` 12 项（堆叠尊重 maxStackSize / 装备修饰器往返还原 / 增删容量 / 消耗品减堆叠），全套 EditMode 28/28 通过；ROADMAP/CLAUDE 勾掉 §13
   > 项目首个完整物品+装备+屏幕 UI 子系统，是 §14（合成/商店）、§16（存档）的地基。素材遵循教程（图标图集 `TransparentIcons` 284 切片 + 复用 §10 art-deco 框），代码适配本项目（`Game.*` 命名空间、Entity 组件拆分、Stat 按来源修饰器、`McpTuningTools` 菜单建 UI/SO/拾取物）。**新坑**：游戏内 TMP 文本必须英文（工程字体 LiberationSans 无中文字形→方框 □）。分 6 commit C1–C6。
 
-## §14 合成、仓库、商店与掉落  〔未开始〕
-- [ ] 14.1 仓库 + 商人 NPC
-- [ ] 14.2-14.3 仓库逻辑 + UI
-- [ ] 14.4-14.6 合成 UI + 逻辑
-- [ ] 14.7-14.8 商店逻辑
-- [ ] 14.9 掉落系统 / 14.10 清理 + 验证（+ 回归测试：合成消耗/产出数量、掉落概率分支）
+## §14 合成、仓库、商店与掉落  〔完成 2026-06-18：仓库/合成/商店/掉落全落地·试玩·提交〕
+- [x] 14.1 仓库 + 商人 NPC — C1 `34328d7`（`IInteractable`/`Object_NPC`/`Object_Blacksmith`/`Object_Merchant`；W/↑ 交互；`ItemDataSO` 扩价格/掉落/合成字段、`Inventory_Base` 加堆叠感知 `CanAddItem(item)`+`RemoveOneItem`/`RemoveFullStack`、`Inventory_Player` 加 `gold`；教程 NPC 美术/打铁动画导入）
+- [x] 14.2-14.3 仓库逻辑 + UI — C2 `9f02ce2`（`Inventory_Storage`：itemList 存非材料 + 无限 `materialStash` 存材料 + 背包↔仓库逐件/整叠转移；`UI_ItemSlotParent`/`UI_Storage`/`UI_StorageSlot` 三栏；铁匠交互开/离开关）
+- [x] 14.4-14.6 合成 UI + 逻辑 — C3 `f3d87aa`（`CanCraftItem`/`CraftItem`/`GetAvailableAmountOf`/`ConsumeMaterials`——按 背包→仓库→材料堆 顺序扣料、跨表求和；`UI_Craft`/`UI_CraftListButton`/`UI_CraftPreviw`/`UI_CraftPreviwSlot` 产物列表+配方"已有/需要"+合成按钮）
+- [x] 14.7-14.8 商店逻辑 — C4 `16433ab`（`Inventory_Merchant`：`FillShopList` 随机进货 + `TryBuyItem`/`TrySellItem` 走金币、材料买入进仓库材料堆；`UI_Merchant`/`UI_MerchantSlot` 左键买右键卖 Ctrl 整叠；`UI_ItemToolTip` 加价格重载。**含输入屏蔽修复**：`UI_Root.GameplayInputBlocked` 让面板打开时屏蔽战斗输入、修"点 UI 误触攻击"）
+- [x] 14.9 掉落系统 — C5 `fc97876`（`Entity_DropManager`：死亡按稀有度掷骰——`RollDrops`+`SelectWithinBudget`（稀有度高→低、预算内贪心）；`Object_ItemPickup` 加 `SetupItem`+散开初速度+落 Ground 转触发器，向后兼容静态拾取物；`Player_DropManager` 备而不挂；`Enemy.EnterDeath` 接掉落）
+- [x] 14.10 清理 + 验证 — C6（本次）：新增 `CraftShopDropTests` 15 项（仓库转移/材料堆路由、合成按序扣料+跨表求和+放不下不扣料守卫、买卖金币数学+不足守卫、掉落公式封顶+预算选取），全套 EditMode **43/43** 通过；ROADMAP/CLAUDE 勾掉 §14 + 补「Inventory」段经济/掉落架构
+  > §13 物品地基上叠 RPG 经济与养成层（仓库/合成/商店/掉落），是 §16 存档（存仓库/金币）、§15 HUD（金币）的前置。零新数值机制——装备/合成产物复用 §09 `Stat` 按来源修饰器。分 6 commit C1–C6。**坑**：教程布景巨大+排序遮挡玩家（C1）；Overlay 面板 `SetAsLastSibling` 盖住 ToolTip 需 `BringTooltipsToFront`（C2-C4）；游戏内 TMP 文本必须英文（沿用 §13）。
 
 ## §15 UI 控制与游戏内 UI  〔未开始〕
 - [ ] 15.1 血条 + 经验条 / 15.2 技能栏 / 15.3-15.4 快捷物品栏
@@ -131,3 +133,4 @@
 - 2026-06-13 §12 领域展开（12.10–12.12，终极技）— `Skill_DomainExpansion`/`SkillObject_DomainExpansion`/`Player_DomainState`；F 键三档（SlowingDown 瞬发减速 / EchoSpam 升空刷残影 / ShardSpam 升空刷碎片）；领域以角色为中心扩张、域内敌人 hold 减速、时长到立即解除并收缩；黑穹顶=程序生成柔边圆 + 无光材质（Chest 排序层）；升空悬停无敌。三个血泪坑（已修）：① `update_component` 改预制体实例→生成重复 Player 组件（重力翻倍），改预制体须 `LoadPrefabContents`+`SaveAsPrefabAsset`；② URP 2D sprite 默认 Sprite-Lit，无 2D 灯的排序层渲染成全黑→覆盖 sprite 挂无光材质；③ `Mathf.SmoothStep(a,b,t)` 返回 a~b 间值（非 0~1 smoothstep），羽化误用致整图近全透，手写 `t*t*(3-2t)`。编译 0 报错、EditMode 16/16，经试玩 — commit `866528c`
 - 2026-06-14 §12 收尾（12.13）— ROADMAP/CLAUDE 勾掉 §12 整章；修复投剑空中瞄准升空 bug（`Player_SwordThrowState` 原无 `PhysicsUpdate`→零重力保留起跳速度匀速飙升，补「清水平 + `HandleGravity` + `ApplyMovement`」使空中瞄准走自然抛物线下落）；测试沿用 §11.10 先例（§12 新增均为投射物/克隆/领域/状态等物理·动画·手感代码 + `Time.time` 冷却，无干净纯逻辑单元，仅跑既有 16 项确认无回归）。**§12 整章收官**，运行手感（投剑修复 + 残影/领域最终手感）待手动验收 — commit（本次）
 - 2026-06-08 §11 核心技能系统 — `Skill_Base`/`Player_SkillManager` + `SkillType`/`SkillUpgradeType`/`UpgradeData` 枚举；`Skill_Dash`（冲刺生成碎片，clone 留 §12 stub）；`Skill_Shard` + `SkillObject_Base`/`SkillObject_Shard`（常规/移动/多重/传送/生命回溯 5 档，6 帧水晶 idle）；§11.8 引入 `DamageScaleData`/`AttackData`/`ElementalEffectData` + `Entity_Stats.GetAttackData`，普攻管线迁到统一数据包（数值等价）；技能树新增 Dash + TimeShard 两条分支（10 节点）；R 键施放；修复碎片误锁箱子（只锁 `Enemy`）；补冲刺拖影 `DoImageEchoEffect`。编译 0 报错、EditMode 16/16（+3 §11.8 回归测试）。分 3 commit：P1+P2代码 `dbf49da` / P2编辑器+修复 `0b7c17a` / P3收尾（本次）。运行手感待最终试玩验收
+- 2026-06-18 §14 合成/仓库/商店/掉落 — §13 物品地基上叠 RPG 经济与养成层。`Inventory_Storage`（材料堆+背包↔仓库转移）/`Inventory_Merchant`（随机进货+金币买卖）/`Entity_DropManager`（稀有度掷骰掉落）+ `IInteractable`/`Object_NPC` 交互（W/↑ 开铁匠仓库合成、商人商店）+ 一批 UI（`UI_Storage`/`UI_Craft`/`UI_Merchant` + 可复用 `UI_ItemSlotParent`）；零新数值机制（合成产物/装备复用 §09 Stat 按来源修饰器）。修"点 UI 误触攻击"（`UI_Root.GameplayInputBlocked` 面板开时屏蔽战斗输入、保留移动以便走开关 NPC 面板）。编译 0 报错、EditMode **43/43**（+15 §14 回归测试），逐 commit 经用户试玩。分 6 commit：C1 `34328d7` / C2 `9f02ce2` / C3 `f3d87aa` / C4 `16433ab`(含输入修复) / C5 `fc97876` / C6 收尾（本次）。**§14 整章收官**
