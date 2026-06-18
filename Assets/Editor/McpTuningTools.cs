@@ -3723,5 +3723,89 @@ public static class McpTuningTools
         PrefabUtility.SaveAsPrefabAsset(contents, MerchantPrefabPath);
         PrefabUtility.UnloadPrefabContents(contents);
     }
+
+    // --------------------------- §14-C5 掉落系统（敌人死亡掉物） ---------------------------
+    // 建带刚体的掉落物预制体（Object_ItemPickup_Drop，复用静态拾取物为模板 + 加 Rigidbody2D）；给掉落物品设稀有度并建骷髅
+    // 掉落表 SO；给 Enemy_Skeleton 预制体挂 Entity_DropManager 并指定掉落物预制体 + 掉落表。运行时击杀骷髅按稀有度掷骰
+    // 掉物、落地后走近拾取。幂等：预制体/SO 已存在则覆盖更新（静态拾取物预制体作模板不被改动）。
+    [MenuItem("Tools/MCP Tuning/§14 - Build Drop Setup")]
+    public static void BuildDropSetup()
+    {
+        EnsureFolder(ItemPickupDir);
+        EnsureFolder(ItemDataDir);
+
+        // 1) 掉落物预制体：以静态拾取物为模板，解包成独立预制体，加 Rigidbody2D，碰撞体转实体，清空 itemData（运行时 SetupItem 注入）
+        string dropPrefabPath = ItemPickupDir + "/Object_ItemPickup_Drop.prefab";
+        var template = AssetDatabase.LoadAssetAtPath<GameObject>(ItemPickupPrefabPath);
+        if (template == null) { Debug.LogError("[MCP] 无 Object_ItemPickup 模板预制体，先跑 §13 - Build C1 Demo"); return; }
+
+        var temp = (GameObject)PrefabUtility.InstantiatePrefab(template);
+        PrefabUtility.UnpackPrefabInstance(temp, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        temp.name = "Object_ItemPickup_Drop";
+
+        var rb = temp.GetComponent<Rigidbody2D>();
+        if (rb == null) rb = temp.AddComponent<Rigidbody2D>();
+        rb.gravityScale = 3.5f;
+        rb.freezeRotation = true;
+        rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+
+        var col = temp.GetComponent<Collider2D>();
+        if (col != null) col.isTrigger = false;
+
+        var pickup = temp.GetComponent<Game.Inventory.Object_ItemPickup>();
+        if (pickup != null)
+        {
+            var soP = new SerializedObject(pickup);
+            var pData = soP.FindProperty("itemData"); if (pData != null) pData.objectReferenceValue = null; // 通用掉落壳
+            var pSr = soP.FindProperty("sr");  if (pSr  != null) pSr.objectReferenceValue  = temp.GetComponent<SpriteRenderer>();
+            var pRb = soP.FindProperty("rb");  if (pRb  != null) pRb.objectReferenceValue  = rb;
+            var pCol = soP.FindProperty("col"); if (pCol != null) pCol.objectReferenceValue = col;
+            soP.ApplyModifiedProperties();
+        }
+        var sr0 = temp.GetComponent<SpriteRenderer>();
+        if (sr0 != null) sr0.sprite = null; // 运行时由 SetupItem 设图标
+
+        var dropPrefab = PrefabUtility.SaveAsPrefabAsset(temp, dropPrefabPath);
+        Object.DestroyImmediate(temp);
+
+        // 2) 掉落物品稀有度（越高越罕见）+ 骷髅掉落表 SO
+        SetItemRarity("Material - Iron Ore", 100);        // 常见：掉率封顶 65%
+        SetItemRarity("Consumable - Health Potion", 500); // 不常见：~50%
+        SetItemRarity("Equipment - Iron Sword", 850);     // 稀有：~15%
+
+        var dropData = LoadOrCreateItemList("List of items - Skeleton Drops", new[]
+        {
+            "Material - Iron Ore", "Consumable - Health Potion", "Equipment - Iron Sword",
+        });
+
+        // 3) Enemy_Skeleton 预制体挂 Entity_DropManager + 指定掉落物预制体 + 掉落表（LoadPrefabContents+SaveAsPrefabAsset）
+        string skeletonPath = ActorsPrefabDir + "/Enemy_Skeleton.prefab";
+        var skelPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(skeletonPath);
+        if (skelPrefab == null) { Debug.LogError("[MCP] 无 Enemy_Skeleton 预制体"); return; }
+
+        var contents = PrefabUtility.LoadPrefabContents(skeletonPath);
+        var dm = contents.GetComponent<Entity_DropManager>();
+        if (dm == null) dm = contents.AddComponent<Entity_DropManager>();
+        var soDm = new SerializedObject(dm);
+        soDm.FindProperty("itemDropPrefab").objectReferenceValue = dropPrefab;
+        soDm.FindProperty("dropData").objectReferenceValue = dropData;
+        soDm.ApplyModifiedProperties();
+        PrefabUtility.SaveAsPrefabAsset(contents, skeletonPath);
+        PrefabUtility.UnloadPrefabContents(contents);
+
+        AssetDatabase.SaveAssets();
+        Debug.Log("[MCP] §14 掉落系统已建：Object_ItemPickup_Drop 预制体(带刚体) + Skeleton Drops 掉落表(铁矿/血瓶/铁剑) + " +
+                  "Enemy_Skeleton 挂 Entity_DropManager。击杀骷髅按稀有度掷骰掉物、落地后走近拾取。");
+    }
+
+    // 设一件物品的掉落稀有度（同步刷新只读 dropChance 展示）。
+    private static void SetItemRarity(string fileName, int rarity)
+    {
+        var so = AssetDatabase.LoadAssetAtPath<Game.Inventory.ItemDataSO>(ItemDataDir + "/" + fileName + ".asset");
+        if (so == null) { Debug.LogWarning("[MCP] 掉落物品缺失：" + fileName); return; }
+        so.itemRarity = rarity;
+        so.dropChance = so.GetDropChance();
+        EditorUtility.SetDirty(so);
+    }
 }
 #endif

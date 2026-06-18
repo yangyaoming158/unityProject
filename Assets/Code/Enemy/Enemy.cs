@@ -75,6 +75,9 @@ namespace Game.Enemy
             base.EnterDeath();
             stateMachine.ChangeState(deadState);
             stateMachine.SwitchOffStateMachine();
+
+            // §14-C5 掉落：有掉落管理器的敌人死亡时按稀有度掷骰产出掉落物（无则安静跳过）
+            GetComponent<Entity_DropManager>()?.DropItems();
         }
 
         // 冰冻：压低 PhysicCore 的水平速度倍率 + 减慢动画播放，到时还原（还原经 RestoreSpeed，

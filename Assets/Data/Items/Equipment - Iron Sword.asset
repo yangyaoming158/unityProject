@@ -15,8 +15,8 @@ MonoBehaviour:
   itemPrice: 120
   minStackSizeAtShop: 1
   maxStackSizeAtShop: 1
-  itemRarity: 100
-  dropChance: 65
+  itemRarity: 850
+  dropChance: 15.1
   maxDropChance: 65
   craftRecipe: []
   itemName: Iron Sword

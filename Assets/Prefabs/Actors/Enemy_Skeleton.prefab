@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 1653934756214487871}
   - component: {fileID: 6285068285792067556}
   - component: {fileID: 7703437583913572874}
+  - component: {fileID: 5424753132479176404}
   m_Layer: 8
   m_Name: Enemy_Skeleton
   m_TagString: Untagged
@@ -145,6 +146,9 @@ MonoBehaviour:
     m_Bits: 64
   _playerCheck: {fileID: 7715530489696401820}
   _playerCheckDistance: 10
+  _enableSeparation: 1
+  _separationRadius: 0.8
+  _separationSpeed: 2
 --- !u!114 &6880621205269196723
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -168,6 +172,11 @@ MonoBehaviour:
   _electrifyChargeBuildUp: 0.4
   _fireScale: 0.8
   _lightningScale: 2.5
+  _onHitTargetVfx: {fileID: 0}
+  _hitVfxCount: 3
+  _hitVfxSpread: 0.6
+  _hitVfxStagger: 0.04
+  _hitVfxScaleJitter: {x: 0.85, y: 1.15}
 --- !u!114 &5010673528080646508
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -207,6 +216,10 @@ MonoBehaviour:
   _chillColor: {r: 0, g: 1, b: 1, a: 1}
   _burnColor: {r: 1, g: 0, b: 0, a: 1}
   _electrifyColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
+  _onHitVfx: {fileID: 0}
+  _onHitTowardAttacker: 0.3
+  _imageEchoPrefab: {fileID: 0}
+  _imageEchoInterval: 0.05
 --- !u!114 &6285068285792067556
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -271,6 +284,22 @@ MonoBehaviour:
   _lightningStrikeVfx: {fileID: 7764179333394468939, guid: 1040043217c37dd40b75338cd018b511, type: 3}
   _currentCharge: 0
   _maximumCharge: 1
+--- !u!114 &5424753132479176404
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 689194290179108380}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0fb821e3a47b57f46afc51763536c50d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  itemDropPrefab: {fileID: 5029982450527596312, guid: 0e72b8c85317329458bc00a6d2c71f91, type: 3}
+  dropData: {fileID: 11400000, guid: b3e6ec82b87e7684090f7a0e19a969da, type: 2}
+  maxRarityAmount: 1200
+  maxItemsToDrop: 3
 --- !u!1 &2111059479155841947
 GameObject:
   m_ObjectHideFlags: 0

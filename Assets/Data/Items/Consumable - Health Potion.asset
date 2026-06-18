@@ -15,8 +15,8 @@ MonoBehaviour:
   itemPrice: 35
   minStackSizeAtShop: 1
   maxStackSizeAtShop: 3
-  itemRarity: 100
-  dropChance: 65
+  itemRarity: 500
+  dropChance: 50.1
   maxDropChance: 65
   craftRecipe: []
   itemName: Health Potion
